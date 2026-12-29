@@ -24,6 +24,10 @@ electronLanguages:
   - ar
   - en-US
 extraResources:
+  - from: THIRD-PARTY.md
+    to: THIRD-PARTY.md
+  - from: src/renderer/src/assets/fonts/rooyin-OFL.txt
+    to: rooyin-OFL.txt
   - from: vendor/ffmpeg
     to: ffmpeg
 win:
