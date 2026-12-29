@@ -43,17 +43,8 @@ export function Pile({ left, onOpen }: { left: number; onOpen: () => void }) {
 export function FolderTray({ count, ref }: { count: number; ref: React.Ref<SVGSVGElement> }) {
   return (
     <div className="tray">
-      <svg ref={ref} viewBox="0 0 120 92" className="tray-art" aria-hidden="true">
-        <path d="M6 10h38l9 11h59v63H6z" fill="var(--tape-deep)" />
-        <motion.path
-          d="M20 18h74v40H20z"
-          fill="var(--paper)"
-          initial={false}
-          animate={{ y: count ? 0 : 26 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 18 }}
-        />
-        <path d="M2 34h116v42L106 88H2z" fill="var(--tape)" />
-        <path d="M118 76 106 88V76z" fill="var(--tape-deep)" />
+      <svg ref={ref} viewBox="0 0 22 16" className="tray-art" shapeRendering="crispEdges" aria-hidden="true">
+        {count ? <><path d="M1 0h7v1h-7zM1 1h8v1h-8zM1 2h19v1h-19zM1 3h1v1h-1zM19 3h1v1h-1zM1 4h1v1h-1zM19 4h1v1h-1zM0 15h20v1h-20z" fill="var(--tape-deep)" /><path d="M0 5h22v1h-22zM0 6h22v1h-22zM0 7h22v1h-22zM0 8h22v1h-22zM0 9h22v1h-22zM0 10h22v1h-22zM0 11h22v1h-22zM0 12h22v1h-22zM0 13h22v1h-22zM0 14h21v1h-21z" fill="var(--tape)" /><path d="M2 3h17v1h-17zM2 4h17v1h-17z" fill="var(--paper)" /></> : <><path d="M1 0h7v1h-7zM1 1h8v1h-8zM1 2h19v1h-19zM1 3h19v1h-19zM1 4h19v1h-19zM0 15h20v1h-20z" fill="var(--tape-deep)" /><path d="M0 5h22v1h-22zM0 6h22v1h-22zM0 7h22v1h-22zM0 8h22v1h-22zM0 9h22v1h-22zM0 10h22v1h-22zM0 11h22v1h-22zM0 12h22v1h-22zM0 13h22v1h-22zM0 14h21v1h-21z" fill="var(--tape)" /></>}
       </svg>
       <span className="tray-label"><b><Tally value={count} /></b> محفوظ</span>
     </div>
@@ -61,25 +52,11 @@ export function FolderTray({ count, ref }: { count: number; ref: React.Ref<SVGSV
 }
 
 export function BasketTray({ count, ref }: { count: number; ref: React.Ref<SVGSVGElement> }) {
-  const scraps = [
-    'M24 34 44 20l14 12-8 12z', 'M52 30 68 14l18 14-12 16z', 'M76 32l18-8 6 14-16 8z', 'M36 26 54 8l10 20z', 'M66 20 84 6l8 20z'
-  ]
   return (
     <div className="tray">
-      <svg ref={ref} viewBox="0 0 120 100" className="tray-art" aria-hidden="true">
-        {scraps.map((d, i) => (
-          <motion.path
-            key={d}
-            d={d}
-            fill={['var(--paper)', 'var(--paper-shade)', 'var(--orange-light)', 'var(--paper)', 'var(--tape)'][i]}
-            initial={false}
-            animate={{ y: count > i ? 0 : 34, opacity: count > i ? 1 : 0 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 15 }}
-          />
-        ))}
-        <path d="M14 36h92L96 96H24z" fill="var(--mat-bright)" />
-        <path d="M14 36h92l-1.6 10H15.6z" fill="var(--mat-line)" />
-        <path d="M34 54h7l3 32h-7zM56.500 54h7v32h-7zM79 54h7l-3 32h-7z" fill="var(--mat)" />
+      <svg ref={ref} viewBox="0 0 22 15" className="tray-art" shapeRendering="crispEdges" aria-hidden="true">
+        {count > 0 && <><path d="M7 0h4v1h-4zM5 1h6v1h-6zM3 2h8v1h-8zM2 3h9v1h-9z" fill="var(--paper)" /><path d="M14 0h4v1h-4zM13 1h7v1h-7zM12 2h9v1h-9zM11 3h8v1h-8z" fill="var(--orange)" /></>}
+        <g transform="translate(0 4)"><path d="M0 0h22v1h-22zM0 1h22v1h-22z" fill="var(--mat-line)" /><path d="M0 2h22v1h-22zM1 3h4v1h-4zM7 3h3v1h-3zM12 3h3v1h-3zM17 3h4v1h-4zM1 4h4v1h-4zM7 4h3v1h-3zM12 4h3v1h-3zM17 4h4v1h-4zM1 5h4v1h-4zM7 5h3v1h-3zM12 5h3v1h-3zM17 5h4v1h-4zM1 6h4v1h-4zM7 6h3v1h-3zM12 6h3v1h-3zM17 6h4v1h-4zM1 7h4v1h-4zM7 7h3v1h-3zM12 7h3v1h-3zM17 7h4v1h-4zM1 8h4v1h-4zM7 8h3v1h-3zM12 8h3v1h-3zM17 8h4v1h-4zM2 9h18v1h-18zM2 10h18v1h-18z" fill="var(--mat-bright)" /></g>
       </svg>
       <span className="tray-label"><b><Tally value={count} /></b> مستبعد</span>
     </div>

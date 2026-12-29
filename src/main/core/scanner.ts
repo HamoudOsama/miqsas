@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { Clip, SortOrder } from '../../shared/types'
-import { TEMP_PREFIX, TRASH_FOLDER } from '../../shared/names'
+import { isTemp, TRASH_FOLDER } from '../../shared/names'
 import type { Store } from './store'
 
 const VIDEO = new Set([
@@ -43,7 +43,7 @@ export async function scan(
       return // مجلد فرعي محمي لا يمنع عرض البقية
     }
     for (const e of entries) {
-      if (e.name.startsWith('.') || e.name.startsWith('$') || e.name.startsWith(TEMP_PREFIX)) continue
+      if (e.name.startsWith('.') || e.name.startsWith('$') || isTemp(e.name)) continue
       const p = path.join(dir, e.name)
       if (e.isDirectory()) {
         if (e.name !== TRASH_FOLDER) await walk(p, false)

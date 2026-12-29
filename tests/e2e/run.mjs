@@ -11,12 +11,12 @@ import path from 'node:path'
 import { _electron } from 'playwright-core'
 
 const WIN = process.platform === 'win32'
-const FF = process.env.QASQASHA_FFMPEG_DIR ?? (WIN ? path.resolve('vendor/ffmpeg') : '')
+const FF = process.env.MIQSAS_FFMPEG_DIR ?? (WIN ? path.resolve('vendor/ffmpeg') : '')
 const tool = (t) => (FF ? path.join(FF, t + (WIN ? '.exe' : '')) : t)
 const shots = path.resolve(process.env.SHOTS ?? 'out/shots')
 await fs.mkdir(shots, { recursive: true })
 
-const base = await fs.mkdtemp(path.join(process.env.E2E_DIR ?? os.homedir(), 'qasqasha-e2e-'))
+const base = await fs.mkdtemp(path.join(process.env.E2E_DIR ?? os.homedir(), 'miqsas-e2e-'))
 const root = path.join(base, 'لقطات الألعاب')
 const userData = path.join(base, 'data')
 const OLD = new Date('2025-02-03T04:05:06.700Z')
@@ -55,15 +55,17 @@ for (const [i, f] of order.entries()) {
   const t = new Date(OLD.getTime() - i * 86_400_000)
   await fs.utimes(f, t, t)
 }
-await fs.mkdir(userData, { recursive: true })
-await fs.writeFile(path.join(userData, 'state.json'), JSON.stringify({ lastRoot: root }))
+// الحالة في مجلد الاسم السابق: يجب أن ينقلها التطبيق بنفسه
+const oldData = path.join(base, 'old')
+await fs.mkdir(oldData, { recursive: true })
+await fs.writeFile(path.join(oldData, 'state.json'), JSON.stringify({ lastRoot: root }))
 
-const packaged = process.env.QASQASHA_EXE
+const packaged = process.env.MIQSAS_EXE
 const launch = async () => {
   const app = await _electron.launch({
     executablePath: packaged ?? (await import('electron')).default,
     args: [...(packaged ? [] : ['.']), ...(WIN ? [] : ['--no-sandbox', '--force-device-scale-factor=1'])],
-    env: { ...process.env, QASQASHA_USER_DATA: userData, ...(FF && !packaged ? { QASQASHA_FFMPEG_DIR: FF } : {}) }
+    env: { ...process.env, MIQSAS_USER_DATA: userData, MIQSAS_OLD_DATA: oldData, ...(FF && !packaged ? { MIQSAS_FFMPEG_DIR: FF } : {}) }
   })
   const page = await app.firstWindow()
   page.on('pageerror', (e) => problems.push(String(e)))
@@ -224,7 +226,7 @@ try {
   await snap(page, 'finish')
   const files = (await fs.readdir(root, { recursive: true })).filter((f) => /\.\w{3}$/.test(f)).sort()
   assert.equal(files.length, 2, files.join())
-  assert.ok(!(await fs.readdir(root, { recursive: true })).some((f) => f.includes('~qasqasha')), 'لا مخلفات')
+  assert.ok(!(await fs.readdir(root, { recursive: true })).some((f) => /^~(miqsas|qasqasha)-/.test(path.basename(f))), 'لا مخلفات')
   step('النهاية: بقي المقطعان المحفوظان فقط دون مخلفات')
   assert.deepEqual(problems, [])
   step('لا أخطاء في الواجهة')

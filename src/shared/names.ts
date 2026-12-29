@@ -1,6 +1,8 @@
 export const TRASH_FOLDER = '_للحذف'
 /** كل ملف مؤقت يكتبه التطبيق يبدأ بهذه البادئة حتى لا يُعرض كمقطع */
-export const TEMP_PREFIX = '~qasqasha-'
+export const TEMP_PREFIX = '~miqsas-'
+/** ومعها بادئة الاسم السابق للتطبيق، «قصقصها» */
+export const isTemp = (name: string): boolean => name.startsWith(TEMP_PREFIX) || name.startsWith('~qasqasha-')
 
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f\u007f]/g
 // محارف تحكم غير مرئية (اتجاه النص وما شابه) تجعل اسمين متطابقين شكلاً مختلفين فعلاً
@@ -19,7 +21,7 @@ export function cleanName(input: string): string {
   name = truncate(name, MAX_LENGTH).replace(/[. ]+$/, '').trimStart()
   if (!name) return ''
   if (RESERVED.test(name)) name = `_${name}`
-  if (name.startsWith(TEMP_PREFIX)) name = name.slice(1)
+  if (isTemp(name)) name = name.slice(1)
   return name
 }
 

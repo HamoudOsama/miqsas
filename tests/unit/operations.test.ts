@@ -9,11 +9,11 @@ import { exists } from '../../src/main/core/fsx'
 import { probe, keyframeBefore } from '../../src/main/core/media'
 import { Operations } from '../../src/main/core/operations'
 import { scan } from '../../src/main/core/scanner'
-import { Store } from '../../src/main/core/store'
+import { adoptState, Store } from '../../src/main/core/store'
 import { TEMP_PREFIX, TRASH_FOLDER } from '../../src/shared/names'
 import type { CutMode } from '../../src/shared/types'
 
-const FF = process.env.QASQASHA_FFMPEG_DIR ?? ''
+const FF = process.env.MIQSAS_FFMPEG_DIR ?? ''
 setFfmpegDir([FF])
 const exe = (t: string) => (FF ? path.join(FF, t) : t)
 
@@ -47,7 +47,7 @@ beforeEach(async () => {
   await store.load()
 })
 afterEach(async () => {
-  for (const s of ['', '-bin', '-state']) await fs.rm(work + s, { recursive: true, force: true })
+  for (const s of ['', '-bin', '-state', '-renamed', '-fresh']) await fs.rm(work + s, { recursive: true, force: true })
 })
 
 let n = 0
@@ -240,6 +240,7 @@ describe('الذاكرة', () => {
     const { file, dir, size } = await place()
     await ops(refuse).discard(file, work, size)
     await fs.writeFile(path.join(dir, `${TEMP_PREFIX}x.mp4`), 'x')
+    await fs.writeFile(path.join(dir, '~qasqasha-x.mp4'), 'x')
     expect((await scan(work, store)).clips).toEqual([])
   })
 
@@ -251,6 +252,28 @@ describe('الذاكرة', () => {
     const s = new Store(f)
     await s.load()
     expect(s.settings.volume).toBe(0.3)
+  })
+
+  it('تغيير اسم التطبيق: ينتقل السجل والتراجع مرة واحدة', async () => {
+    const a = await place('a.mp4', 'one')
+    await place('a.mkv', 'two')
+    await ops().keep(a.file, work)
+    const from = `${work}-state`
+    const to = `${work}-renamed`
+    await adoptState(from, to)
+    const moved = new Store(path.join(to, 'state.json'))
+    await moved.load()
+    expect((await scan(work, moved)).clips.map((c) => c.title)).toEqual(['two'])
+    expect(await exists(path.join(from, 'state.json'))).toBe(true)
+    // ما تغيّر بعد النقل لا يطغى عليه القديم
+    await moved.patchSettings({ volume: 0.1 })
+    await adoptState(from, to)
+    const again = new Store(path.join(to, 'state.json'))
+    await again.load()
+    expect(again.settings.volume).toBe(0.1)
+    // تثبيت جديد بلا سجل سابق
+    await adoptState(`${work}-nothing`, `${work}-fresh`)
+    expect(await exists(path.join(`${work}-fresh`, 'state.json'))).toBe(false)
   })
 })
 

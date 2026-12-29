@@ -10,17 +10,18 @@ import { releaseFile, setFfmpegDir } from './core/ffmpeg'
 import { buildProxy, keyframeBefore, probe, thumbnails, waveform } from './core/media'
 import { Operations } from './core/operations'
 import { scan, toClip, type ScannedClip } from './core/scanner'
-import { Store, type OpRecord } from './core/store'
+import { adoptState, Store, type OpRecord } from './core/store'
 import { serveFile } from './media-protocol'
 
-const MAT = '#0e3b35'
+const MAT = '#002626'
 const SCHEME = 'media'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
 ])
+// المعرّف من الاسم السابق، ويبقى كما هو حتى يحل المثبّت الجديد محل القديم
 app.setAppUserModelId('app.qasqasha.desktop')
-if (process.env.QASQASHA_USER_DATA) app.setPath('userData', process.env.QASQASHA_USER_DATA)
+if (process.env.MIQSAS_USER_DATA) app.setPath('userData', process.env.MIQSAS_USER_DATA)
 
 let win: BrowserWindow | null = null
 let store: Store
@@ -35,7 +36,7 @@ const infos = new Map<string, Promise<MediaInfo>>()
 const waves = new Map<string, Promise<number[]>>()
 const proxies = new Map<string, { done: Promise<string>; abort: AbortController }>()
 const thumbJobs = new Map<string, AbortController>()
-const cacheDir = (): string => path.join(app.getPath('temp'), `qasqasha-${process.pid}`)
+const cacheDir = (): string => path.join(app.getPath('temp'), `miqsas-${process.pid}`)
 
 const send = (channel: string, payload: unknown): void => {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
@@ -309,9 +310,9 @@ function createWindow(): void {
     minHeight: 640,
     show: false,
     backgroundColor: MAT,
-    title: 'قصقصها',
+    title: 'مقصاص',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: MAT, symbolColor: '#f4f8f5', height: 52 },
+    titleBarOverlay: { color: MAT, symbolColor: '#efe7da', height: 52 },
     webPreferences: {
       preload: path.join(import.meta.dirname, '../preload/index.cjs'),
       sandbox: true,
@@ -357,11 +358,13 @@ if (!app.requestSingleInstanceLock()) {
     // التطبيق لا يحتاج الشبكة، وهذا يمنع تنزيل قواميس التدقيق الإملائي
     session.defaultSession.setSpellCheckerEnabled(false)
     setFfmpegDir([
-      process.env.QASQASHA_FFMPEG_DIR ?? '',
+      process.env.MIQSAS_FFMPEG_DIR ?? '',
       path.join(process.resourcesPath, 'ffmpeg'),
       path.join(app.getAppPath(), 'vendor/ffmpeg')
     ])
-    store = new Store(path.join(app.getPath('userData'), 'state.json'))
+    const userData = app.getPath('userData')
+    await adoptState(process.env.MIQSAS_OLD_DATA ?? path.join(app.getPath('appData'), 'قصقصها'), userData)
+    store = new Store(path.join(userData, 'state.json'))
     await store.load()
     operations = new Operations(store, new Disposer((f) => shell.trashItem(f)))
     recovered = await operations.recover()

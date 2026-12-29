@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { byAbout, timecode } from '../../../shared/format'
 import type { Selection } from '../../../shared/types'
+import { ShearsArt } from './Shears'
 
 const MIN = 0.5
 
@@ -120,7 +121,9 @@ export function Timeline(p: Props) {
     let d = ''
     p.wave.forEach((v, i) => {
       const h = 1.5 + v * 26
-      d += `M${i * 3} ${30 - h}h2v${h}h-2z`
+      if (i % 2) return
+      const q = Math.ceil(h / 4) * 4
+      d += `M${i * 3} ${30 - q}h5v${q}h-5z`
     })
     return d
   }, [p.wave])
@@ -191,16 +194,8 @@ export function Timeline(p: Props) {
               onKeyDown={nudge(which)}
             >
               <span className="cutline" />
-              <svg key={p.snip} viewBox="-18 -44 36 54" className={p.snip ? 'shears snipping' : 'shears'}>
-                <g className="blade a">
-                  <path d="M-2.500 -27h5l1.400 11L.5 5-3 -16z" />
-                  <circle cx="0" cy="-33" r="5.800" />
-                </g>
-                <g className="blade b2">
-                  <path d="M-2.500 -27h5L3 -16-.5 5-3.900 -16z" />
-                  <circle cx="0" cy="-33" r="5.800" />
-                </g>
-                <circle className="pin" cx="0" cy="-16" r="1.700" />
+              <svg key={p.snip} className={p.snip ? 'shears snipping' : 'shears'} viewBox="0 0 11 11" shapeRendering="crispEdges" aria-hidden="true">
+                <ShearsArt to="down" />
               </svg>
               {drag === which && <span className="bubble">{timecode(selection[which], true)}</span>}
             </div>

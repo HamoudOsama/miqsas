@@ -124,7 +124,7 @@ export function SettingsPanel(p: { settings: Settings; version: string; onChange
         <input type="checkbox" role="switch" checked={settings.sounds} onChange={(e) => p.onChange({ sounds: e.target.checked })} />
         <i />
       </label>
-      <p className="about">قصقصها، الإصدار <bdi>{p.version}</bdi></p>
+      <p className="about">مقصاص، الإصدار <bdi>{p.version}</bdi></p>
     </Sheet>
   )
 }

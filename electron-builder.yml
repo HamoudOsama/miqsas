@@ -1,6 +1,7 @@
+# من الاسم السابق، ويبقى حتى يحل المثبّت الجديد محل القديم بدل أن يجاوره
 appId: app.qasqasha.desktop
-productName: قصقصها
-copyright: قصقصها
+productName: مقصاص
+copyright: مقصاص
 directories:
   output: dist
   buildResources: build
@@ -18,7 +19,7 @@ extraResources:
   - from: vendor/ffmpeg
     to: ffmpeg
 win:
-  executableName: Qasqasha
+  executableName: Miqsas
   icon: build/icon.ico
   target:
     - target: nsis
@@ -28,8 +29,8 @@ win:
 nsis:
   oneClick: true
   perMachine: false
-  artifactName: Qasqasha-Setup-${version}.${ext}
-  shortcutName: قصقصها
+  artifactName: Miqsas-Setup-${version}.${ext}
+  shortcutName: مقصاص
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   installerLanguages:
@@ -38,4 +39,4 @@ nsis:
   # حالة المراجعة تبقى بعد إزالة التطبيق وإعادة تثبيته
   deleteAppDataOnUninstall: false
 portable:
-  artifactName: Qasqasha-Portable-${version}.${ext}
+  artifactName: Miqsas-Portable-${version}.${ext}

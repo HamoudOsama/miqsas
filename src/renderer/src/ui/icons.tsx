@@ -1,146 +1,42 @@
-import type { ReactNode, SVGProps } from 'react'
+import type { SVGProps } from 'react'
 
-/*
- * عائلة أيقونات «قصقصها»: أشكال مصمتة كأنها قُصت من ورق.
- * القواعد: شبكة 24، زوايا حادة، ركن واحد مقصوص بزاوية 45°، وطبقة ثانية أخف (‎.b‎) خلف الأولى.
- */
 type P = SVGProps<SVGSVGElement>
 
-const make = (children: ReactNode) =>
-  function Icon(props: P) {
+/*
+ * أيقونات «مقصاص» على شبكة 12×12 بلونين: أساسي، وخافت (.b).
+ * يُقرّب المقاس إلى مضاعف 12 حتى يبقى كل مربع بكسلات كاملة.
+ */
+const px = (solid: string, light: string) =>
+  function Icon({ width = 24, height = 24, ...props }: P) {
+    const s = (n: number | string) => Math.max(1, Math.round(Number(n) / 12)) * 12
     return (
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" {...props}>
-        {children}
+      <svg viewBox="0 0 12 12" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true" {...props} width={s(width)} height={s(height)}>
+        <path className="b" d={light} />
+        <path d={solid} />
       </svg>
     )
   }
 
-const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.6, strokeLinejoin: 'miter' } as const
-
-export const Play = make(<path d="M6 3v18l13.5-7.6v-2.8z" />)
-export const Pause = make(
-  <>
-    <path d="M5 4h5v16H5z" />
-    <path className="b" d="M14 4h2.5L19 6.5V20h-5z" />
-  </>
-)
-export const Scissors = make(
-  <>
-    <path className="b" d="m8.2 7.6 13.3 9.6-3.6 1.5L6.6 9.9z" />
-    <path d="m8.2 16.4 13.3-9.6-3.6-1.5L6.6 14.1z" />
-    <circle cx="5.6" cy="6.9" r="2.7" {...line} strokeWidth={2.4} />
-    <circle cx="5.6" cy="17.1" r="2.7" {...line} strokeWidth={2.4} />
-  </>
-)
-export const MarkIn = make(
-  <>
-    <path d="M4 3h7v3H7v12h4v3H4z" />
-    <path className="b" d="M11 7.5v9l8.5-3.8v-1.4z" />
-  </>
-)
-export const MarkOut = make(
-  <>
-    <path d="M20 3h-7v3h4v12h-4v3h7z" />
-    <path className="b" d="M13 7.5v9l-8.5-3.8v-1.4z" />
-  </>
-)
-export const Forward = make(
-  <>
-    <path className="b" d="M3 5v14l8.5-6.2v-1.6z" />
-    <path d="M12 5v14l8.5-6.2v-1.6z" />
-  </>
-)
-export const Backward = make(
-  <>
-    <path className="b" d="M21 5v14l-8.5-6.2v-1.6z" />
-    <path d="M12 5v14l-8.5-6.2v-1.6z" />
-  </>
-)
-export const Bin = make(
-  <>
-    <path className="b" d="M5.5 9h13l-1.3 12H6.8z" />
-    <path d="M9 2.5h6V5h3l2.5 2.5V9h-17V5H9z" />
-    <path d="M9.2 11.5h1.9V18H9.4zM12.9 11.5h1.9l-.2 6.5h-1.7z" />
-  </>
-)
-export const Undo = make(
-  <>
-    <path d="M10.5 2.5v10L2.8 8.2V6.8z" />
-    <path className="b" d="M10 6.2h4.2a6.9 6.9 0 0 1 0 13.8H7v-3.2h7.2a3.7 3.7 0 0 0 0-7.4H10z" />
-  </>
-)
-export const Folder = make(
-  <>
-    <path className="b" d="M2.5 4H10l2.2 2.5H21V19H2.5z" />
-    <path d="M2.5 9.5H22v8L19 20.5H2.5z" />
-  </>
-)
-export const Later = make(
-  <>
-    <path className="b" d="M9 3h9.5L21 5.5V15h-3.5V6.5H9z" />
-    <path d="M3 8.5h12V21H5.5L3 18.5z" />
-  </>
-)
-export const Keep = make(
-  <>
-    <path className="b" d="M4 2.5h11.5L20 7v14.5H4z" />
-    <path d="m6.8 12.6 2-2 2.6 2.6 5-5.2 2 2-7 7.3z" />
-  </>
-)
-export const Volume = make(
-  <>
-    <path d="M2.5 8.5H7l5.5-4.8v16.6L7 15.5H2.5z" />
-    <path className="b" d="m15.4 8 1.9-1.9a8.3 8.3 0 0 1 0 11.8L15.4 16a5.6 5.6 0 0 0 0-8z" />
-  </>
-)
-export const Muted = make(
-  <>
-    <path d="M2.5 8.5H7l5.5-4.8v16.6L7 15.5H2.5z" />
-    <path className="b" d="m15 9.9 1.9-1.9 2 2 2-2L22.8 9.9l-2 2 2 2-1.9 1.9-2-2-2 2L15 13.9l2-2z" />
-  </>
-)
-export const Tracks = make(
-  <>
-    <path className="b" d="M3 4h11v4H3zM3 16h14v4H3z" />
-    <path d="M3 10h18v2.5L19.5 14H3z" />
-  </>
-)
-export const Stack = make(
-  <>
-    <path className="b" d="M6 2.5h15.5V15H19V5H6z" />
-    <path d="M2.5 7.5H17V18l-3 3H2.5z" />
-  </>
-)
-export const Sliders = make(
-  <>
-    <path className="b" d="M3 6h18v2.4H3zM3 15.6h18V18H3z" />
-    <path d="M13 3.2h4.5v6.4L15.9 11H13zM6.5 13H11v6.4l-1.6 1.6H6.5z" />
-  </>
-)
-export const Keys = make(
-  <>
-    <path className="b" d="M2 5h20v11l-3 3H2z" />
-    <path d="M5 8h2.6v2.6H5zM9.3 8h2.6v2.6H9.3zM13.6 8h5.4v2.6h-5.4zM6.5 13h11v2.6h-11z" />
-  </>
-)
-export const Preview = make(
-  <>
-    <path className="b" d="M2 4h5v2.8H4.8v10.4H7V20H2zM22 4h-5v2.8h2.2v10.4H17V20h5z" />
-    <path d="M9 6.8v10.4l7.2-4.4v-1.6z" />
-  </>
-)
-export const Close = make(<path d="m5 7.2 2.2-2.2L12 9.8 16.8 5 19 7.2 14.2 12l4.8 4.8-2.2 2.2-4.8-4.8L7.2 19 5 16.8 9.8 12z" />)
-export const Refresh = make(
-  <>
-    <path className="b" d="M12 3.5a8.5 8.5 0 0 0-8.4 9.9l3-.5a5.4 5.4 0 0 1 8.5-5.2l1.8-2.5A8.5 8.5 0 0 0 12 3.5z" />
-    <path className="b" d="M12 20.5a8.5 8.5 0 0 0 8.4-9.9l-3 .5a5.4 5.4 0 0 1-8.5 5.2l-1.8 2.5a8.5 8.5 0 0 0 4.9 1.7z" />
-    <path d="m14 2 7 .8-4 6.7zM10 22l-7-.8 4-6.7z" />
-  </>
-)
-export const Warning = make(
-  <>
-    <path className="b" d="M10.6 2.5h2.8L23 21H1z" />
-    <path d="M10.6 8.5h2.8l-.4 6.2h-2zM10.6 16.4h2.8V19h-2.8z" />
-  </>
-)
-export const Check = make(<path d="m3.5 12.6 2.6-2.6 4 4 8-8.4 2.6 2.6-10.6 11z" />)
+export const Play = px('M2 1h2v1h-2zM2 2h4v1h-4zM2 3h6v1h-6zM2 4h8v1h-8zM2 5h9v1h-9zM2 6h9v1h-9zM2 7h8v1h-8zM2 8h6v1h-6zM2 9h4v1h-4zM2 10h2v1h-2z', '')
+export const Pause = px('M2 1h3v1h-3zM2 2h3v1h-3zM2 3h3v1h-3zM2 4h3v1h-3zM2 5h3v1h-3zM2 6h3v1h-3zM2 7h3v1h-3zM2 8h3v1h-3zM2 9h3v1h-3zM2 10h3v1h-3z', 'M7 1h3v1h-3zM7 2h3v1h-3zM7 3h3v1h-3zM7 4h3v1h-3zM7 5h3v1h-3zM7 6h3v1h-3zM7 7h3v1h-3zM7 8h3v1h-3zM7 9h3v1h-3zM7 10h3v1h-3z')
+export const Scissors = px('M1 0h2v1h-2zM0 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM3 2h1v1h-1zM1 3h3v1h-3zM3 4h2v1h-2zM4 5h2v1h-2zM4 6h2v1h-2zM5 7h2v1h-2zM6 8h3v1h-3zM8 9h3v1h-3zM10 10h2v1h-2z', 'M10 1h2v1h-2zM8 2h3v1h-3zM6 3h3v1h-3zM5 4h2v1h-2zM3 7h2v1h-2zM1 8h3v1h-3zM0 9h1v1h-1zM3 9h1v1h-1zM0 10h1v1h-1zM3 10h1v1h-1zM1 11h2v1h-2z')
+export const MarkIn = px('M0 1h4v1h-4zM0 2h2v1h-2zM0 3h2v1h-2zM0 4h2v1h-2zM0 5h2v1h-2zM0 6h2v1h-2zM0 7h2v1h-2zM0 8h2v1h-2zM0 9h2v1h-2zM0 10h4v1h-4z', 'M4 3h2v1h-2zM4 4h4v1h-4zM4 5h6v1h-6zM4 6h6v1h-6zM4 7h4v1h-4zM4 8h2v1h-2z')
+export const Forward = px('M5 1h2v1h-2zM5 2h4v1h-4zM5 3h5v1h-5zM6 4h6v1h-6zM6 5h6v1h-6zM5 6h5v1h-5zM5 7h4v1h-4zM5 8h2v1h-2z', 'M0 1h2v1h-2zM0 2h4v1h-4zM0 3h5v1h-5zM0 4h6v1h-6zM0 5h6v1h-6zM0 6h5v1h-5zM0 7h4v1h-4zM0 8h2v1h-2z')
+export const Bin = px('M4 0h4v1h-4zM1 1h10v1h-10zM1 2h10v1h-10zM3 5h2v1h-2zM7 5h2v1h-2zM3 6h2v1h-2zM7 6h2v1h-2zM3 7h2v1h-2zM7 7h2v1h-2zM3 8h2v1h-2zM7 8h2v1h-2z', 'M2 4h8v1h-8zM2 5h1v1h-1zM5 5h2v1h-2zM9 5h1v1h-1zM2 6h1v1h-1zM5 6h2v1h-2zM9 6h1v1h-1zM2 7h1v1h-1zM5 7h2v1h-2zM9 7h1v1h-1zM2 8h1v1h-1zM5 8h2v1h-2zM9 8h1v1h-1zM2 9h8v1h-8zM2 10h8v1h-8z')
+export const Undo = px('M3 1h2v1h-2zM2 2h3v1h-3zM1 3h4v1h-4zM0 4h5v1h-5zM1 5h4v1h-4zM2 6h3v1h-3zM3 7h2v1h-2z', 'M5 3h4v1h-4zM5 4h5v1h-5zM8 5h3v1h-3zM9 6h2v1h-2zM9 7h2v1h-2zM8 8h3v1h-3zM3 9h7v1h-7zM3 10h6v1h-6z')
+export const Folder = px('M0 4h12v1h-12zM0 5h12v1h-12zM0 6h12v1h-12zM0 7h12v1h-12zM0 8h12v1h-12zM0 9h12v1h-12zM0 10h11v1h-11z', 'M0 1h5v1h-5zM0 2h11v1h-11zM0 3h11v1h-11z')
+export const Later = px('M0 3h8v1h-8zM0 4h8v1h-8zM0 5h8v1h-8zM0 6h8v1h-8zM0 7h8v1h-8zM0 8h8v1h-8zM0 9h8v1h-8zM0 10h8v1h-8z', 'M4 0h8v1h-8zM4 1h8v1h-8zM10 2h2v1h-2zM10 3h2v1h-2zM10 4h2v1h-2zM10 5h2v1h-2zM10 6h2v1h-2zM10 7h2v1h-2z')
+export const Keep = px('M9 2h2v1h-2zM8 3h3v1h-3zM1 4h2v1h-2zM7 4h3v1h-3zM1 5h3v1h-3zM6 5h3v1h-3zM2 6h6v1h-6zM3 7h4v1h-4zM4 8h2v1h-2z', 'M1 0h9v1h-9zM1 1h10v1h-10zM1 2h8v1h-8zM1 3h7v1h-7zM3 4h4v1h-4zM10 4h1v1h-1zM4 5h2v1h-2zM9 5h2v1h-2zM1 6h1v1h-1zM8 6h3v1h-3zM1 7h2v1h-2zM7 7h4v1h-4zM1 8h3v1h-3zM6 8h5v1h-5zM1 9h10v1h-10zM1 10h10v1h-10z')
+export const Volume = px('M5 0h2v1h-2zM4 1h3v1h-3zM0 2h7v1h-7zM0 3h7v1h-7zM0 4h7v1h-7zM0 5h7v1h-7zM0 6h7v1h-7zM0 7h7v1h-7zM4 8h3v1h-3zM5 9h2v1h-2z', 'M10 1h1v1h-1zM11 2h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM9 6h1v1h-1zM11 6h1v1h-1zM11 7h1v1h-1zM10 8h1v1h-1z')
+export const Muted = px('M5 0h2v1h-2zM4 1h3v1h-3zM0 2h7v1h-7zM0 3h7v1h-7zM0 4h7v1h-7zM0 5h7v1h-7zM0 6h7v1h-7zM0 7h7v1h-7zM4 8h3v1h-3zM5 9h2v1h-2z', 'M8 3h1v1h-1zM11 3h1v1h-1zM9 4h2v1h-2zM9 5h2v1h-2zM8 6h1v1h-1zM11 6h1v1h-1z')
+export const Tracks = px('M0 4h12v1h-12zM0 5h12v1h-12zM0 6h12v1h-12z', 'M0 1h8v1h-8zM0 2h8v1h-8zM0 8h10v1h-10zM0 9h10v1h-10z')
+export const Sliders = px('M6 1h3v1h-3zM6 2h3v1h-3zM6 3h3v1h-3zM6 4h3v1h-3zM2 6h3v1h-3zM2 7h3v1h-3zM2 8h3v1h-3zM2 9h3v1h-3z', 'M0 2h6v1h-6zM9 2h3v1h-3zM0 3h6v1h-6zM9 3h3v1h-3zM0 7h2v1h-2zM5 7h7v1h-7zM0 8h2v1h-2zM5 8h7v1h-7z')
+export const Keys = px('M1 2h2v1h-2zM4 2h2v1h-2zM7 2h2v1h-2zM10 2h1v1h-1zM1 3h2v1h-2zM4 3h2v1h-2zM7 3h2v1h-2zM10 3h1v1h-1zM1 5h1v1h-1zM3 5h2v1h-2zM6 5h2v1h-2zM9 5h2v1h-2zM1 6h1v1h-1zM3 6h2v1h-2zM6 6h2v1h-2zM9 6h2v1h-2zM2 8h8v1h-8z', 'M0 1h12v1h-12zM0 2h1v1h-1zM3 2h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM11 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM0 4h12v1h-12zM0 5h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM8 5h1v1h-1zM11 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM5 6h1v1h-1zM8 6h1v1h-1zM11 6h1v1h-1zM0 7h12v1h-12zM0 8h2v1h-2zM10 8h2v1h-2zM0 9h12v1h-12z')
+export const Preview = px('M3 2h2v1h-2zM3 3h4v1h-4zM3 4h6v1h-6zM3 5h6v1h-6zM3 6h4v1h-4zM3 7h2v1h-2z', 'M0 0h3v1h-3zM9 0h3v1h-3zM0 1h1v1h-1zM11 1h1v1h-1zM0 2h1v1h-1zM11 2h1v1h-1zM0 3h1v1h-1zM11 3h1v1h-1zM0 4h1v1h-1zM11 4h1v1h-1zM0 5h1v1h-1zM11 5h1v1h-1zM0 6h1v1h-1zM11 6h1v1h-1zM0 7h1v1h-1zM11 7h1v1h-1zM0 8h1v1h-1zM11 8h1v1h-1zM0 9h3v1h-3zM9 9h3v1h-3z')
+export const Close = px('M1 1h2v1h-2zM7 1h2v1h-2zM1 2h3v1h-3zM6 2h3v1h-3zM2 3h6v1h-6zM3 4h4v1h-4zM3 5h4v1h-4zM2 6h6v1h-6zM1 7h3v1h-3zM6 7h3v1h-3zM1 8h2v1h-2zM7 8h2v1h-2z', '')
+export const Refresh = px('M9 0h1v1h-1zM8 1h2v1h-2zM7 2h3v1h-3zM6 3h4v1h-4zM0 7h4v1h-4zM0 8h3v1h-3zM0 9h2v1h-2zM0 10h1v1h-1z', 'M3 0h4v1h-4zM2 1h6v1h-6zM1 2h2v1h-2zM0 3h2v1h-2zM0 4h2v1h-2zM10 6h2v1h-2zM8 7h2v1h-2zM7 8h2v1h-2zM2 9h6v1h-6zM3 10h4v1h-4z')
+export const Warning = px('M5 2h2v1h-2zM5 3h2v1h-2zM5 4h2v1h-2zM5 5h2v1h-2zM5 6h2v1h-2zM5 8h2v1h-2zM5 9h2v1h-2z', 'M5 0h2v1h-2zM5 1h2v1h-2zM4 2h1v1h-1zM7 2h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM3 4h2v1h-2zM7 4h2v1h-2zM3 5h2v1h-2zM7 5h2v1h-2zM2 6h3v1h-3zM7 6h3v1h-3zM2 7h8v1h-8zM1 8h4v1h-4zM7 8h4v1h-4zM1 9h4v1h-4zM7 9h4v1h-4zM0 10h12v1h-12z')
+export const Check = px('M10 1h2v1h-2zM9 2h3v1h-3zM8 3h3v1h-3zM0 4h2v1h-2zM7 4h3v1h-3zM0 5h3v1h-3zM6 5h3v1h-3zM1 6h3v1h-3zM5 6h3v1h-3zM2 7h5v1h-5zM3 8h3v1h-3zM4 9h1v1h-1z', '')
+export const MarkOut = px('M8 1h4v1h-4zM10 2h2v1h-2zM10 3h2v1h-2zM10 4h2v1h-2zM10 5h2v1h-2zM10 6h2v1h-2zM10 7h2v1h-2zM10 8h2v1h-2zM10 9h2v1h-2zM8 10h4v1h-4z', 'M6 3h2v1h-2zM4 4h4v1h-4zM2 5h6v1h-6zM2 6h6v1h-6zM4 7h4v1h-4zM6 8h2v1h-2z')
+export const Backward = px('M5 1h2v1h-2zM3 2h4v1h-4zM2 3h5v1h-5zM0 4h6v1h-6zM0 5h6v1h-6zM2 6h5v1h-5zM3 7h4v1h-4zM5 8h2v1h-2z', 'M10 1h2v1h-2zM8 2h4v1h-4zM7 3h5v1h-5zM6 4h6v1h-6zM6 5h6v1h-6zM7 6h5v1h-5zM8 7h4v1h-4zM10 8h2v1h-2z')
+export const Stack = px('M0 3h8v1h-8zM0 4h8v1h-8zM0 5h8v1h-8zM0 6h8v1h-8zM0 7h8v1h-8zM0 8h8v1h-8zM0 9h8v1h-8zM0 10h8v1h-8z', 'M4 0h8v1h-8zM4 1h8v1h-8zM10 2h2v1h-2zM10 3h2v1h-2zM10 4h2v1h-2zM10 5h2v1h-2zM10 6h2v1h-2zM10 7h2v1h-2z')

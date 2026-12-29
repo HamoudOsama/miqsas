@@ -1,13 +1,13 @@
-# قصقصها
+# مقصاص
 
 تطبيق Windows لتقليص مساحة لقطات الألعاب: شاهد المقطع، قصه على المشهد وسمّه، أو استبعده. كل ذلك في شاشة واحدة.
 
 ## التثبيت
 
-من صفحة **Actions** في المستودع افتح آخر تشغيل ناجح باسم «Windows»، ونزّل `Qasqasha-Windows`. بداخله:
+من صفحة **Actions** في المستودع افتح آخر تشغيل ناجح باسم «Windows»، ونزّل `Miqsas-Windows`. بداخله:
 
-- `Qasqasha-Setup-….exe` للتثبيت.
-- `Qasqasha-Portable-….exe` يعمل دون تثبيت.
+- `Miqsas-Setup-….exe` للتثبيت.
+- `Miqsas-Portable-….exe` يعمل دون تثبيت.
 
 التطبيق غير موقّع رقمياً، فقد يعرض Windows رسالة SmartScreen أول مرة: اختر «مزيد من المعلومات» ثم «تشغيل على أي حال».
 
@@ -52,4 +52,6 @@ npm run dist:win       # المثبّت والنسخة المحمولة في dis
 - `src/renderer/src`: الواجهة. `lib/fx.ts` لمشاهد القص، و`ui/icons.tsx` لعائلة الأيقونات.
 - `build/icon.svg` أيقونة التطبيق، و`icon-small.svg` نسختها المبسطة للمقاسات الصغيرة.
 
-يُرفق مع التطبيق [FFmpeg](https://ffmpeg.org) برخصة GPL v3، ونص الرخصة في `resources/ffmpeg/LICENSE.txt`. الخطان Lalezar وIBM Plex Sans Arabic برخصة OFL.
+يُرفق مع التطبيق [FFmpeg](https://ffmpeg.org) برخصة GPL v3، ونص الرخصة في `resources/ffmpeg/LICENSE.txt`.
+
+الخطوط في `src/renderer/src/assets/fonts`: ليالي بكسل لمروان بن خالد (مجاني للاستخدام الشخصي والتجاري كما في ملفه)، وA Pixel لمجتبى كيا للإشعارات (حقوقه محفوظة لصاحبه، ولا يذكر ملفه إذن توزيع)، وMiqsas Latin من رسم هذا المشروع: `scripts/brand/latin.py`. والأيقونة من `scripts/brand/icon.py`.

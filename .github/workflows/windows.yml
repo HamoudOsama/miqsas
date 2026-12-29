@@ -16,7 +16,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     env:
-      QASQASHA_FFMPEG_DIR: ${{ github.workspace }}\vendor\ffmpeg
+      MIQSAS_FFMPEG_DIR: ${{ github.workspace }}\vendor\ffmpeg
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -34,7 +34,7 @@ jobs:
       - name: End to end
         run: node tests/e2e/run.mjs
         env:
-          QASQASHA_EXE: ${{ github.workspace }}\dist\win-unpacked\Qasqasha.exe
+          MIQSAS_EXE: ${{ github.workspace }}\dist\win-unpacked\Miqsas.exe
           SHOTS: ${{ github.workspace }}\shots
           VERBOSE: 1
       - uses: actions/upload-artifact@v5
@@ -45,6 +45,6 @@ jobs:
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v5
         with:
-          name: Qasqasha-Windows
+          name: Miqsas-Windows
           path: dist/*.exe
           if-no-files-found: error

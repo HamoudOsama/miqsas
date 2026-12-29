@@ -52,6 +52,18 @@ const DEFAULTS: Data = {
 const MAX_OPS = 1000
 const pathKey = (p: string): string => (process.platform === 'win32' ? p.toLowerCase() : p)
 
+/** ينسخ سجل المراجعة والتراجع من مجلد الاسم السابق عند أول تشغيل بالاسم الجديد، ولا يمس القديم */
+export async function adoptState(from: string, to: string): Promise<void> {
+  const exists = (f: string): Promise<boolean> => fs.access(f).then(() => true, () => false)
+  if (await exists(path.join(to, 'state.json')) || await exists(path.join(to, 'state.json.bak'))) return
+  await fs.mkdir(to, { recursive: true })
+  // الاحتياطي أولاً: وجود state.json يعني أن النقل اكتمل
+  for (const name of ['state.json.bak', 'state.json']) {
+    const old = path.join(from, name)
+    if (await exists(old)) await fs.copyFile(old, path.join(to, name)).catch(() => {})
+  }
+}
+
 export class Store {
   private data: Data = structuredClone(DEFAULTS)
   private byPath = new Map<string, ReviewedRecord>()
