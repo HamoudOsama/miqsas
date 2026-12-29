@@ -11,6 +11,18 @@ export function setFfmpegDir(candidates: string[]): void {
 
 export class FfmpegError extends Error {}
 
+const active = new Set<{ args: string[]; kill: () => void; closed: Promise<void> }>()
+
+/**
+ * يوقف كل ما يقرأ الملف وينتظر إغلاقه فعلاً. FFmpeg على Windows يقفل الملف الذي يقرؤه،
+ * فلا يمكن نقله إلى السلة قبل ذلك.
+ */
+export async function releaseFile(file: string): Promise<void> {
+  const users = [...active].filter((a) => a.args.includes(file))
+  for (const u of users) u.kill()
+  await Promise.all(users.map((u) => u.closed))
+}
+
 interface RunOptions {
   signal?: AbortSignal
   onStdout?: (chunk: Buffer) => void
@@ -26,6 +38,16 @@ export function run(tool: 'ffmpeg' | 'ffprobe', args: string[], opts: RunOptions
       stdio: ['ignore', 'pipe', 'pipe'],
       signal: opts.signal
     })
+    const entry = {
+      args,
+      kill: () => void child.kill('SIGKILL'),
+      closed: new Promise<void>((r) => {
+        child.once('close', () => r())
+        child.once('error', () => child.pid === undefined && r())
+      })
+    }
+    active.add(entry)
+    void entry.closed.then(() => active.delete(entry))
     if (opts.background && child.pid) {
       import('node:os').then((os) => {
         try {

@@ -6,7 +6,7 @@ import type {
 } from '../shared/types'
 import { Disposer } from './core/disposer'
 import { describeError, UserError } from './core/errors'
-import { setFfmpegDir } from './core/ffmpeg'
+import { releaseFile, setFfmpegDir } from './core/ffmpeg'
 import { buildProxy, keyframeBefore, probe, thumbnails, waveform } from './core/media'
 import { Operations } from './core/operations'
 import { scan, toClip, type ScannedClip } from './core/scanner'
@@ -62,6 +62,8 @@ function infoOf(id: string): Promise<MediaInfo> {
 function waveOf(id: string): Promise<number[]> {
   let p = waves.get(id)
   if (!p) {
+    // قراءة صوت تسجيل ضخم كاملاً تشغل القرص دقائق، والشريط يكفي دون الموجة
+    if (clipOf(id).size > 8 * 1024 ** 3) return Promise.resolve([])
     p = infoOf(id).then((info) => waveform(clipOf(id).path, info, 400))
     p.catch(() => waves.delete(id))
     waves.set(id, p)
@@ -97,6 +99,8 @@ async function release(id: string): Promise<void> {
   const proxy = proxies.get(id)
   proxy?.abort.abort()
   proxies.delete(id)
+  const file = clips.get(id)?.path
+  if (file) await releaseFile(file)
   await proxy?.done.then((f) => fs.rm(f, { force: true })).catch(() => {})
 }
 

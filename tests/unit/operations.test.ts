@@ -159,6 +159,16 @@ describe('لا يُمحى ملف أبداً', () => {
     expect(await fs.readdir(dir)).toEqual(['هدف.mp4'])
   })
 
+  it('ملف مقفل للحظة: يعيد المحاولة وينتهي في السلة', async () => {
+    const { file, size } = await place()
+    let tries = 0
+    const busy: Recycle = async (f) => {
+      if (++tries < 3) throw new Error('sharing violation')
+      await toBin(f)
+    }
+    expect((await ops(busy).discard(file, work, size)).disposal!.method).toBe('bin')
+  })
+
   it('اسمان متطابقان في «_للحذف» لا يستبدل أحدهما الآخر', async () => {
     for (let i = 0; i < 2; i++) {
       const { file, size } = await place()

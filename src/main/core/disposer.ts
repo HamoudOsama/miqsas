@@ -38,10 +38,11 @@ export class Disposer {
       return this.toFolder(file, root)
     }
 
-    try {
-      await this.recycle(file)
-    } catch {
-      // القرص بلا سلة أو الملف مقفل: نتحقق من الواقع أدناه بدل الاعتماد على رسالة الخطأ
+    // لا نميّز قرصاً بلا سلة من ملف مقفل للحظة، فنعيد المحاولة ثم نتحقق من الواقع نفسه
+    for (const wait of [0, 150, 400]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait))
+      await this.recycle(file).catch(() => {})
+      if (!(await exists(file))) break
     }
 
     if (await exists(file)) {
