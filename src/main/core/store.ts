@@ -49,6 +49,17 @@ const DEFAULTS: Data = {
   ops: []
 }
 
+function cleanSettings(s: Settings): Settings {
+  const d = DEFAULTS.settings
+  return {
+    cutMode: ['fast', 'precise'].includes(s.cutMode) ? s.cutMode : d.cutMode,
+    sort: ['newest', 'oldest', 'largest'].includes(s.sort) ? s.sort : d.sort,
+    volume: Number.isFinite(s.volume) ? Math.min(1, Math.max(0, s.volume)) : d.volume,
+    muted: s.muted === true,
+    sounds: s.sounds !== false
+  }
+}
+
 const MAX_OPS = 1000
 const pathKey = (p: string): string => (process.platform === 'win32' ? p.toLowerCase() : p)
 
@@ -79,7 +90,7 @@ export class Store {
         this.data = {
           ...structuredClone(DEFAULTS),
           ...raw,
-          settings: { ...DEFAULTS.settings, ...raw.settings },
+          settings: cleanSettings({ ...DEFAULTS.settings, ...raw.settings }),
           totals: { ...DEFAULTS.totals, ...raw.totals }
         }
         break
@@ -109,7 +120,7 @@ export class Store {
   }
 
   async patchSettings(patch: Partial<Settings>): Promise<Settings> {
-    Object.assign(this.data.settings, patch)
+    this.data.settings = cleanSettings({ ...this.data.settings, ...patch })
     await this.save()
     return this.data.settings
   }

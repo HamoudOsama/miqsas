@@ -1,0 +1,12 @@
+name: مشكلة
+description: شيء لا يعمل كما ينبغي
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: ماذا حدث؟, description: وماذا توقعت أن يحدث؟ أرفق صورة إن أمكن. }
+    validations: { required: true }
+  - type: input
+    attributes: { label: إصدار مقصاص, description: تجده في الإعدادات }
+    validations: { required: true }
+  - type: input
+    attributes: { label: برنامج التسجيل وصيغة الملف, placeholder: OBS، mkv }

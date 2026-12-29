@@ -1,7 +1,7 @@
 import path from 'node:path'
 import type { CutMode, MediaInfo } from '../../shared/types'
 import { UserError } from './errors'
-import { FfmpegError, progressParser, run } from './ffmpeg'
+import { FfmpegError, input, progressParser, run } from './ffmpeg'
 
 const CHROMIUM_VIDEO = new Set(['h264', 'hevc', 'av1', 'vp8', 'vp9'])
 const CHROMIUM_AUDIO = new Set(['aac', 'mp3', 'opus', 'vorbis', 'flac', 'pcm_s16le', 'pcm_s24le', 'pcm_f32le'])
@@ -24,7 +24,7 @@ export async function probe(file: string): Promise<MediaInfo> {
   let json: { streams?: ProbeStream[]; format?: { duration?: string; start_time?: string; bit_rate?: string } }
   try {
     json = JSON.parse(
-      (await run('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', file])).toString()
+      (await run('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', ...input(file)])).toString()
     )
   } catch (e) {
     if (!(e instanceof FfmpegError)) throw e
@@ -71,7 +71,7 @@ export async function keyframeBefore(file: string, time: number, info: MediaInfo
   const read = async (interval: string): Promise<number[]> => {
     const out = await run('ffprobe', [
       '-v', 'error', '-select_streams', 'v:0', '-read_intervals', interval,
-      '-show_entries', 'packet=pts_time,flags', '-of', 'csv=p=0', file
+      '-show_entries', 'packet=pts_time,flags', '-of', 'csv=p=0', ...input(file)
     ])
     return out
       .toString()
@@ -122,7 +122,7 @@ export async function planCut(
 }
 
 export async function cut(
-  input: string,
+  source: string,
   output: string,
   info: MediaInfo,
   plan: CutPlan,
@@ -132,7 +132,7 @@ export async function cut(
   const base = (codec: string[]): string[] => [
     '-hide_banner', '-v', 'error', '-nostdin', '-n',
     // هامش ملّي ثانيتين يمنع التقريب من القفز إلى الإطار المفتاحي السابق أو التالي
-    '-ss', f(plan.start - 0.002), '-i', input, '-t', f(duration + 0.002),
+    '-ss', f(plan.start - 0.002), ...input(source), '-t', f(duration + 0.002),
     // كل مسارات الصوت، لا المسار الأول وحده
     '-map', '0:v:0', '-map', '0:a?',
     ...(path.extname(output).toLowerCase() === '.mkv' ? ['-map', '0:s?'] : []),
@@ -210,7 +210,7 @@ export async function verify(file: string, source: MediaInfo, plan: CutPlan): Pr
   if (info.width !== source.width || info.height !== source.height) bad('أبعاد الصورة تغيرت')
 
   // قراءة الملف كاملاً، ثم فك ترميز فعلي لأوله وآخره
-  await run('ffmpeg', ['-v', 'error', '-nostdin', '-i', file, '-map', '0:v', '-map', '0:a?', '-c', 'copy', '-f', 'null', '-'])
+  await run('ffmpeg', ['-v', 'error', '-nostdin', ...input(file), '-map', '0:v', '-map', '0:a?', '-c', 'copy', '-f', 'null', '-'])
     .catch(() => bad('الملف غير مكتمل'))
   const [head, tail] = await Promise.all([
     decodedFrames(file, []),
@@ -223,7 +223,7 @@ export async function verify(file: string, source: MediaInfo, plan: CutPlan): Pr
 
 async function decodedFrames(file: string, seek: string[]): Promise<number> {
   const out = await run('ffmpeg', [
-    '-v', 'error', '-nostdin', ...seek, '-i', file, '-t', '1.5', '-map', '0:v:0', '-f', 'null', '-progress', 'pipe:1', '-'
+    '-v', 'error', '-nostdin', ...seek, ...input(file), '-t', '1.5', '-map', '0:v:0', '-f', 'null', '-progress', 'pipe:1', '-'
   ]).catch(() => Buffer.from(''))
   const frames = [...out.toString().matchAll(/^frame=\s*(\d+)/gm)].map((m) => Number(m[1]))
   return Math.max(0, ...frames)
@@ -238,7 +238,7 @@ export async function waveform(file: string, info: MediaInfo, buckets: number, s
   let odd: Buffer | null = null
   await run(
     'ffmpeg',
-    ['-v', 'error', '-nostdin', '-i', file, '-map', '0:a:0', '-vn', '-ac', '1', '-ar', String(RATE), '-f', 's16le', '-'],
+    ['-v', 'error', '-nostdin', ...input(file), '-map', '0:a:0', '-vn', '-ac', '1', '-ar', String(RATE), '-f', 's16le', '-'],
     {
       signal,
       background: true,
@@ -274,7 +274,7 @@ export async function thumbnails(
       try {
         const jpeg = await run(
           'ffmpeg',
-          ['-v', 'error', '-nostdin', '-noaccurate_seek', '-ss', f(t), '-i', file, '-map', '0:v:0', '-frames:v', '1',
+          ['-v', 'error', '-nostdin', '-noaccurate_seek', '-ss', f(t), ...input(file), '-map', '0:v:0', '-frames:v', '1',
             '-vf', 'scale=-2:96', '-q:v', '6', '-f', 'image2pipe', '-c:v', 'mjpeg', '-'],
           { signal, background: true }
         )
@@ -299,7 +299,7 @@ export async function buildProxy(
   const copy = info.videoCodec === 'h264' && !info.tenBit && !forceEncode
   await run(
     'ffmpeg',
-    ['-v', 'error', '-nostdin', '-y', '-i', file, '-map', '0:v:0', '-map', '0:a?',
+    ['-v', 'error', '-nostdin', '-y', ...input(file), '-map', '0:v:0', '-map', '0:a?',
       ...(copy
         ? ['-c:v', 'copy']
         : ['-vf', "scale=-2:'min(720,ih)'", '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26', '-g', '30', '-pix_fmt', 'yuv420p']),

@@ -1,20 +1,24 @@
 /*
  * ينزّل FFmpeg لنظام Windows إلى vendor/ffmpeg ليُرفق مع التطبيق.
- * الإصدار 7.1.1 مقصود: مرمّز NVIDIA في الإصدار 8 يتطلب تعريفات أحدث مما لدى كثير من اللاعبين.
+ * بناء مؤرخ لا يتغير من BtbN/FFmpeg-Builds، يحفظونه سنتين لأنه آخر بناء في شهره.
+ * فرع 8.1 مبني بواجهة NVENC 11.1، فيعمل مع تعريفات NVIDIA القديمة أيضاً.
+ * حدّثه دورياً: ثغرات FFmpeg تُستغل بفتح فيديو خبيث. البصمة من checksums.sha256 في صفحة الإصدار.
  */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, promises as fs } from 'node:fs'
 import path from 'node:path'
 
-const VERSION = '7.1.1'
-const NAME = `ffmpeg-${VERSION}-full_build-shared`
-const URL = `https://github.com/GyanD/codexffmpeg/releases/download/${VERSION}/${NAME}.zip`
-const SHA256 = '9f28727e8b472a04c1d2e520aaa425dca82721b995139b35710091130ea6e699'
+const TAG = 'autobuild-2026-11-30-12-45'
+const VERSION = 'n8.1.3-1018-g945159fc5b'
+const NAME = `ffmpeg-${VERSION}-win64-gpl-shared-8.1`
+const URL = `https://github.com/BtbN/FFmpeg-Builds/releases/download/${TAG}/${NAME}.zip`
+const SHA256 = 'c857d67074b27ebbe31f22aaffea840dbf471d199c141b7fa89f1f18c28c4022'
 
 const vendor = path.resolve('vendor')
 const target = path.join(vendor, 'ffmpeg')
-if (existsSync(path.join(target, 'ffmpeg.exe'))) {
+const stamp = path.join(target, 'VERSION.txt')
+if (existsSync(stamp) && (await fs.readFile(stamp, 'utf8')).trim() === NAME) {
   console.log('FFmpeg موجود مسبقاً')
   process.exit(0)
 }
@@ -33,10 +37,12 @@ if (process.platform === 'win32') execFileSync(path.join(process.env.SystemRoot,
 else execFileSync('unzip', ['-qo', zip, '-d', vendor])
 
 const from = path.join(vendor, NAME)
+await fs.rm(target, { recursive: true, force: true }) // إصدار سابق
 await fs.mkdir(target, { recursive: true })
 for (const f of await fs.readdir(path.join(from, 'bin'))) {
   if (f !== 'ffplay.exe') await fs.copyFile(path.join(from, 'bin', f), path.join(target, f))
 }
-await fs.copyFile(path.join(from, 'LICENSE'), path.join(target, 'LICENSE.txt'))
+await fs.copyFile(path.join(from, 'LICENSE.txt'), path.join(target, 'LICENSE.txt'))
+await fs.writeFile(stamp, `${NAME}\n`)
 await fs.rm(from, { recursive: true, force: true })
 console.log(`FFmpeg ${VERSION} جاهز`)

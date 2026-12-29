@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, session, shell,
+  type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type {
@@ -175,8 +176,21 @@ function enqueue(
   return base.id
 }
 
+// لا نقبل الأوامر إلا من صفحة التطبيق نفسها
+const fromApp = (e: IpcMainEvent | IpcMainInvokeEvent): boolean =>
+  !!win && !win.isDestroyed() && e.senderFrame === win.webContents.mainFrame
+
+const handle = (channel: string, fn: (e: IpcMainInvokeEvent, ...args: any[]) => unknown): void =>
+  ipcMain.handle(channel, (e, ...args) => {
+    if (!fromApp(e)) throw new Error('forbidden')
+    return fn(e, ...args)
+  })
+const on = (channel: string, fn: (e: IpcMainEvent, ...args: any[]) => unknown): void => {
+  ipcMain.on(channel, (e, ...args) => void (fromApp(e) && fn(e, ...args)))
+}
+
 function registerIpc(): void {
-  ipcMain.handle('state', () => ({
+  handle('state', () => ({
     settings: store.settings,
     totals: store.totals,
     lastRoot: store.lastRoot,
@@ -186,7 +200,7 @@ function registerIpc(): void {
     recovered
   }))
 
-  ipcMain.handle('choose-folder', async () => {
+  handle('choose-folder', async () => {
     const r = await dialog.showOpenDialog(win!, {
       title: 'اختر مجلد اللقطات',
       buttonLabel: 'افتح المجلد',
@@ -196,7 +210,7 @@ function registerIpc(): void {
     return r.canceled ? null : r.filePaths[0]
   })
 
-  ipcMain.handle('open-folder', (_e, folder: string) =>
+  handle('open-folder', (_e, folder: string) =>
     wrap<OpenedFolder>(() =>
       // بعد انتهاء العمليات الجارية، وإلا عددنا ملفاً في منتصف استبداله
       serial(async () => {
@@ -221,22 +235,22 @@ function registerIpc(): void {
     )
   )
 
-  ipcMain.handle('probe', (_e, id: string) => wrap(() => infoOf(id)))
-  ipcMain.handle('waveform', (_e, id: string) => waveOf(id).catch(() => []))
-  ipcMain.handle('keyframe', async (_e, id: string, time: number) => {
+  handle('probe', (_e, id: string) => wrap(() => infoOf(id)))
+  handle('waveform', (_e, id: string) => waveOf(id).catch(() => []))
+  handle('keyframe', async (_e, id: string, time: number) => {
     try {
       return await keyframeBefore(clipOf(id).path, time, await infoOf(id))
     } catch {
       return time
     }
   })
-  ipcMain.handle('proxy', (_e, id: string) =>
+  handle('proxy', (_e, id: string) =>
     wrap(async () => {
       await proxyOf(id)
       return `${SCHEME}://proxy/${id}`
     })
   )
-  ipcMain.on('thumbs', async (_e, id: string, count: number) => {
+  on('thumbs', async (_e, id: string, count: number) => {
     for (const [other, ctl] of thumbJobs) if (other !== id) ctl.abort()
     if (!clips.has(id)) return
     thumbJobs.get(id)?.abort()
@@ -250,7 +264,7 @@ function registerIpc(): void {
       // الشريط يبقى ورقاً فارغاً، ولا يمنع ذلك القص
     }
   })
-  ipcMain.on('prefetch', (_e, id: string) => {
+  on('prefetch', (_e, id: string) => {
     if (!clips.has(id)) return
     infoOf(id)
       .then((info) => {
@@ -260,7 +274,7 @@ function registerIpc(): void {
       .catch(() => {})
   })
 
-  ipcMain.handle('commit', (_e, r: CommitRequest) =>
+  handle('commit', (_e, r: CommitRequest) =>
     enqueue('cut', r.clipId, r.name, async (clip, progress) => {
       const info = await infoOf(r.clipId)
       return operations.commit(
@@ -269,14 +283,14 @@ function registerIpc(): void {
       )
     })
   )
-  ipcMain.handle('keep', (_e, id: string) =>
+  handle('keep', (_e, id: string) =>
     enqueue('keep', id, clipOf(id).title, (clip) => operations.keep(clip.path, root))
   )
-  ipcMain.handle('discard', (_e, id: string) =>
+  handle('discard', (_e, id: string) =>
     enqueue('discard', id, clipOf(id).title, (clip) => operations.discard(clip.path, root, clip.size))
   )
 
-  ipcMain.handle('undo', () =>
+  handle('undo', () =>
     wrap<UndoResult>(() =>
       serial(async () => {
         const { op, file } = await operations.undo()
@@ -297,9 +311,9 @@ function registerIpc(): void {
     )
   )
 
-  ipcMain.handle('settings', (_e, patch: Partial<Settings>) => store.patchSettings(patch))
-  ipcMain.on('open-bin', () => void shell.openExternal('shell:RecycleBinFolder').catch(() => {}))
-  ipcMain.on('reveal', () => root && void shell.openPath(root))
+  handle('settings', (_e, patch: Partial<Settings>) => store.patchSettings(patch))
+  on('open-bin', () => void shell.openExternal('shell:RecycleBinFolder').catch(() => {}))
+  on('reveal', () => root && void shell.openPath(root))
 }
 
 function createWindow(): void {
@@ -338,7 +352,7 @@ function createWindow(): void {
   win.on('closed', () => {
     win = null
   })
-  const dev = process.env.ELECTRON_RENDERER_URL
+  const dev = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
   if (dev) void win.loadURL(dev)
   else void win.loadFile(path.join(import.meta.dirname, '../renderer/index.html'))
 }
@@ -357,11 +371,14 @@ if (!app.requestSingleInstanceLock()) {
     nativeTheme.themeSource = 'dark'
     // التطبيق لا يحتاج الشبكة، وهذا يمنع تنزيل قواميس التدقيق الإملائي
     session.defaultSession.setSpellCheckerEnabled(false)
-    setFfmpegDir([
-      process.env.MIQSAS_FFMPEG_DIR ?? '',
-      path.join(process.resourcesPath, 'ffmpeg'),
-      path.join(app.getAppPath(), 'vendor/ffmpeg')
-    ])
+    // ولا يحتاج كاميرا ولا موقعاً ولا إشعارات
+    session.defaultSession.setPermissionRequestHandler((_wc, _permission, done) => done(false))
+    session.defaultSession.setPermissionCheckHandler(() => false)
+    setFfmpegDir(
+      app.isPackaged
+        ? [path.join(process.resourcesPath, 'ffmpeg')]
+        : [process.env.MIQSAS_FFMPEG_DIR ?? '', path.join(app.getAppPath(), 'vendor/ffmpeg')]
+    )
     const userData = app.getPath('userData')
     await adoptState(process.env.MIQSAS_OLD_DATA ?? path.join(app.getPath('appData'), 'قصقصها'), userData)
     store = new Store(path.join(userData, 'state.json'))

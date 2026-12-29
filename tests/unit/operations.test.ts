@@ -254,6 +254,11 @@ describe('الذاكرة', () => {
     expect(s.settings.volume).toBe(0.3)
   })
 
+  it('إعدادات غير صالحة لا تُحفظ', async () => {
+    const s = await store.patchSettings({ volume: 9, cutMode: 'x', extra: 1 } as never)
+    expect(s).toEqual({ cutMode: 'fast', sort: 'newest', volume: 1, muted: false, sounds: true })
+  })
+
   it('تغيير اسم التطبيق: ينتقل السجل والتراجع مرة واحدة', async () => {
     const a = await place('a.mp4', 'one')
     await place('a.mkv', 'two')
@@ -307,5 +312,22 @@ describe('الاسترداد بعد انقطاع مفاجئ', () => {
     await o.undo()
     expect((await fs.readFile(file)).equals(bytes)).toBe(true)
     expect(await leftovers(dir)).toEqual([])
+  })
+})
+
+describe('ملفات خبيثة', () => {
+  it('قائمة تشغيل متنكرة في mp4 لا تُفتح ولا تقرأ ملفات أخرى', async () => {
+    const { file, dir } = await place('a.mp4', 'secret')
+    const segment = path.join(dir, 'seg.ts')
+    execFileSync(exe('ffmpeg'), ['-v', 'error', '-i', file, '-t', '4', '-c', 'copy', '-map', '0:v', segment])
+    const fakes = {
+      hls: `#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\n${path.basename(segment)}\n#EXT-X-ENDLIST\n`,
+      concat: `ffconcat version 1.0\nfile '${path.basename(file)}'\n`
+    }
+    for (const [name, body] of Object.entries(fakes)) {
+      const fake = path.join(dir, `${name}.mp4`)
+      await fs.writeFile(fake, body)
+      await expect(probe(fake)).rejects.toThrow('تعذرت قراءة هذا المقطع')
+    }
   })
 })

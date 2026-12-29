@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { UserError } from './errors'
 
 let dir = ''
 
@@ -8,6 +9,16 @@ export function setFfmpegDir(candidates: string[]): void {
   const exe = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
   dir = candidates.find((d) => d && existsSync(path.join(d, exe))) ?? ''
 }
+
+/**
+ * الملف قد يأتي من أي مكان، ومحتواه قد يخالف امتداده: قائمة تشغيل باسم ‎.mp4 مثلاً تجعل FFmpeg يفتح
+ * ملفات أخرى أو روابط. فلا نقبل إلا حاويات الفيديو المدعومة، ولا نفتح غير الملف نفسه.
+ */
+export const input = (file: string): string[] => [
+  '-protocol_whitelist', 'file',
+  '-format_whitelist', 'mov,matroska,avi,flv,mpegts,asf',
+  '-i', file
+]
 
 export class FfmpegError extends Error {}
 
@@ -31,6 +42,10 @@ interface RunOptions {
 }
 
 export function run(tool: 'ffmpeg' | 'ffprobe', args: string[], opts: RunOptions = {}): Promise<Buffer> {
+  // دون مسار كامل يبحث Windows في المجلد الحالي أولاً، وقد يجد فيه ffmpeg.exe مزروعاً
+  if (!dir && process.platform === 'win32') {
+    return Promise.reject(new UserError('ملفات FFmpeg ناقصة. أعد تثبيت التطبيق.'))
+  }
   return new Promise((resolve, reject) => {
     const exe = process.platform === 'win32' ? `${tool}.exe` : tool
     const child = spawn(dir ? path.join(dir, exe) : exe, args, {

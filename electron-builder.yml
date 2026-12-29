@@ -12,6 +12,14 @@ files:
   - package.json
 asarUnpack:
   - '**/*.node'
+# تعطيل مداخل في Electron تسمح لبرنامج آخر بتشغيل كوده باسم مقصاص
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  # يبقى مفعلاً لأن الاختبار الآلي يقود النسخة المغلفة نفسها به
+  enableNodeCliInspectArguments: true
 electronLanguages:
   - ar
   - en-US

@@ -1,15 +1,52 @@
+<div dir="rtl">
+
+<div align="center">
+
+<img src="build/icon.png" width="112" alt="أيقونة مقصاص: قاف نقطتاها حلقتا مقص">
+
 # مقصاص
 
-تطبيق Windows لتقليص مساحة لقطات الألعاب: شاهد المقطع، قصه على المشهد وسمّه، أو استبعده. كل ذلك في شاشة واحدة.
+**شاهد لقطات ألعابك، قصها على المشهد، وسمّها. أو استبعدها.**
 
-## التثبيت
+تطبيق Windows مجاني يفرّغ قرصك من تسجيلات الألعاب الطويلة، مقطعاً بعد مقطع، في شاشة واحدة.
 
-من صفحة **Actions** في المستودع افتح آخر تشغيل ناجح باسم «Windows»، ونزّل `Miqsas-Windows`. بداخله:
+[التنزيل](../../releases/latest) · [الاستخدام](#الاستخدام) · [سلامة ملفاتك](#كيف-تُحفظ-ملفاتك) · [الأمان](SECURITY.md) · [English](#english)
 
-- `Miqsas-Setup-….exe` للتثبيت.
+<img src="docs/demo.gif" width="800" alt="قص مقطع وتسميته، ثم استبعاد آخر والتراجع عنه">
+
+</div>
+
+## لماذا مقصاص؟
+
+تسجّل خمس دقائق لأجل عشر ثوانٍ، فيمتلئ القرص. مقصاص يعرض مقاطعك واحداً تلو الآخر، وتقرر في كل منها قراراً واحداً:
+
+- **قصه وسمّه:** يبقى المشهد فقط بالاسم الذي تكتبه، في المجلد نفسه وبتاريخ الأصل وكل مسارات الصوت.
+- **استبعده:** إلى سلة المحذوفات، لا حذفاً نهائياً.
+- **أبقه** أو **أجّله:** ولا يظهر لك ما راجعته مرة أخرى.
+
+ويتراجع عن آخر قرار بـ `Ctrl+Z`، حتى بعد إغلاق التطبيق. يعمل مع تسجيلات NVIDIA وOBS وغيرها، بصيغ MP4 وMKV وMOV وWebM وAVI وFLV وTS وWMV.
+
+**لا يتصل بالإنترنت.** لا حساب ولا إعلانات ولا جمع بيانات، ومقاطعك لا تغادر جهازك.
+
+## لقطات
+
+| | |
+| --- | --- |
+| ![شاشة البداية](docs/start.png) | ![تحديد المشهد وتسميته](docs/trim.png) |
+| ![بعد الحفظ ينتقل إلى المقطع التالي](docs/saved.png) | ![ملخص المساحة التي وفرتها](docs/finish.png) |
+
+## التنزيل
+
+من [صفحة الإصدارات](../../releases/latest)، لنظام Windows 10 و11 (‏64 بت):
+
+- `Miqsas-Setup-….exe` للتثبيت، ولا يطلب صلاحيات المسؤول.
 - `Miqsas-Portable-….exe` يعمل دون تثبيت.
 
-التطبيق غير موقّع رقمياً، فقد يعرض Windows رسالة SmartScreen أول مرة: اختر «مزيد من المعلومات» ثم «تشغيل على أي حال».
+التطبيق غير موقّع رقمياً، فقد يعرض Windows رسالة SmartScreen أول مرة: اختر «مزيد من المعلومات» ثم «تشغيل على أي حال». نزّله من هذه الصفحة وحدها، وقارن بصمته بما في `SHA256SUMS.txt` المرفق مع كل إصدار:
+
+```powershell
+Get-FileHash .\Miqsas-Setup-*.exe
+```
 
 ## الاستخدام
 
@@ -28,7 +65,9 @@
 | `Delete` | استبعده |
 | `K` | أبقه كما هو |
 | `S` | لاحقاً |
-| `Ctrl+Z` | تراجع، حتى بعد إعادة فتح التطبيق |
+| `Ctrl+Z` | تراجع |
+
+**سريع أم دقيق؟** القص السريع ينسخ المشهد بجودته الأصلية في لحظات، وقد يبدأ قبل موضعك بثانية أو أكثر. الدقيق يبدأ من موضعك تماماً، لكنه يعيد ترميز الصورة فيستغرق وقتاً أطول. تختار بينهما من الإعدادات.
 
 ## كيف تُحفظ ملفاتك
 
@@ -41,8 +80,9 @@
 ## التطوير
 
 ```bash
-npm install
-npm run dev            # يحتاج ffmpeg وffprobe في PATH، أو npm run ffmpeg:win على Windows
+npm ci
+npm run ffmpeg:win     # على Windows، مرة واحدة. على غيره يكفي ffmpeg في PATH
+npm run dev
 npm test               # القص والسلة والتراجع والاسترداد على ملفات حقيقية
 npm run test:e2e       # يقود التطبيق كاملاً ويتحقق من القرص
 npm run dist:win       # المثبّت والنسخة المحمولة في dist/
@@ -52,6 +92,23 @@ npm run dist:win       # المثبّت والنسخة المحمولة في dis
 - `src/renderer/src`: الواجهة. `lib/fx.ts` لمشاهد القص، و`ui/icons.tsx` لعائلة الأيقونات.
 - `build/icon.svg` أيقونة التطبيق، و`icon-small.svg` نسختها المبسطة للمقاسات الصغيرة.
 
-يُرفق مع التطبيق [FFmpeg](https://ffmpeg.org) برخصة GPL v3، ونص الرخصة في `resources/ffmpeg/LICENSE.txt`.
+**إصدار جديد:** ارفع رقم الإصدار في `package.json`، ثم شغّل سير «Windows» يدوياً من صفحة Actions. يبني ويختبر، ثم يجهز مسودة إصدار بالملفات وبصماتها لتراجعها وتنشرها.
 
-الخطوط في `src/renderer/src/assets/fonts`: ليالي بكسل لمروان بن خالد (مجاني للاستخدام الشخصي والتجاري كما في ملفه)، وA Pixel لمجتبى كيا للإشعارات (حقوقه محفوظة لصاحبه، ولا يذكر ملفه إذن توزيع)، وMiqsas Latin من رسم هذا المشروع: `scripts/brand/latin.py`. والأيقونة من `scripts/brand/icon.py`.
+## الحقوق
+
+يستخدم مقصاص FFmpeg وElectron وخطوطاً لأصحابها. التفاصيل والرخص في [THIRD-PARTY.md](THIRD-PARTY.md).
+
+</div>
+
+---
+
+## English
+
+**Miqsas** (مقصاص, "scissors") is a free, offline Windows app for clearing out game recordings. It shows your clips one at a time: trim to the good part and name it, or send it to the Recycle Bin. The interface is in Arabic.
+
+- Lossless fast trim, or frame-accurate trim with re-encoding (NVENC, AMF, QSV or software).
+- Keeps the folder, original dates and every audio track.
+- Each new file is verified before the original goes to the Recycle Bin, and undo works even after a restart.
+- No network access, no account, no telemetry.
+
+Download it from [Releases](../../releases/latest). Builds are not code-signed, so check them against `SHA256SUMS.txt`.
