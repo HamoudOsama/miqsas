@@ -340,6 +340,7 @@ kbd { min-width: 28px; padding: 2px 8px; text-align: center; font: 600 13px/1.6 
 .fx-strip > .strip { overflow: hidden; }
 .fx-strip::before { content: ''; position: absolute; inset: 0; box-shadow: 6px 9px 0 rgb(5 26 23 / 0.35); }
 .fx-inner.fx-strip { clip-path: inset(-90px 0 -90px 0); }
+.fx-strip .thumbs img { animation: none; }
 .fx-strip .off, .fx-strip .early { display: none; }
 .fx-tag { position: absolute; top: 50%; left: 50%; max-width: 360px; padding: 6px 18px 3px; background: var(--tape); color: var(--ink); font: 400 25px/1.3 var(--display); white-space: nowrap; direction: rtl; }
 .fx-print { position: absolute; inset: 0; width: 100%; box-shadow: none; direction: rtl; }
