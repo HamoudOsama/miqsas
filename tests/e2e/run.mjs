@@ -1,0 +1,239 @@
+/*
+ * يقود التطبيق الحقيقي بمقاطع حقيقية ويتحقق من الملفات على القرص بعد كل قرار.
+ * على Windows يختبر سلة المحذوفات الفعلية وتاريخ الإنشاء.
+ */
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, promises as fs } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { _electron } from 'playwright-core'
+
+const WIN = process.platform === 'win32'
+const FF = process.env.QASQASHA_FFMPEG_DIR ?? (WIN ? path.resolve('vendor/ffmpeg') : '')
+const tool = (t) => (FF ? path.join(FF, t + (WIN ? '.exe' : '')) : t)
+const shots = path.resolve(process.env.SHOTS ?? 'out/shots')
+await fs.mkdir(shots, { recursive: true })
+
+const base = await fs.mkdtemp(path.join(process.env.E2E_DIR ?? os.homedir(), 'qasqasha-e2e-'))
+const root = path.join(base, 'لقطات الألعاب')
+const userData = path.join(base, 'data')
+const OLD = new Date('2025-02-03T04:05:06.700Z')
+const hash = async (f) => createHash('sha1').update(await fs.readFile(f)).digest('hex')
+
+const video = async (file, src, extra = [], tracks = 1, seconds = 40) => {
+  const out = path.join(root, file)
+  await fs.mkdir(path.dirname(out), { recursive: true })
+  // توليد المقاطع أبطأ ما في الاختبار، فنحتفظ بها بين التشغيلات إن طُلب
+  const cached = process.env.SAMPLES && path.join(process.env.SAMPLES, path.basename(file))
+  if (cached && existsSync(cached)) {
+    await fs.copyFile(cached, out)
+    return out
+  }
+  const audio = Array.from({ length: tracks }, (_, i) => [
+    '-f', 'lavfi', '-i', `aevalsrc='0.5*sin(${220 * (i + 1)}*2*PI*t)*pow(abs(sin(t*${0.5 + i * 0.3})),6)+0.04*random(0)':d=${seconds}`
+  ]).flat()
+  execFileSync(tool('ffmpeg'), [
+    '-v', 'error', '-y', '-f', 'lavfi', '-i', `${src},format=yuv420p`, ...audio, '-t', String(seconds),
+    '-map', '0', ...Array.from({ length: tracks }, (_, i) => ['-map', String(i + 1)]).flat(),
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '120', '-c:a', 'aac', ...extra, out
+  ])
+  if (cached) {
+    await fs.mkdir(process.env.SAMPLES, { recursive: true })
+    await fs.copyFile(out, cached)
+  }
+  return out
+}
+const A = await video('Valorant/Valorant 2025.02.03 - 04.05.06.07.DVR.mp4', 'mandelbrot=s=1280x720:r=30')
+const B = await video('Rocket League/Replay 2025-02-01 22-10-41.mkv', 'gradients=s=1280x720:r=30:d=40:speed=0.05:c0=0xff5a1f:c1=0x1f7a68:c2=0xffd05c:nb_colors=3',
+  ['-metadata:s:a:0', 'title=اللعبة', '-metadata:s:a:1', 'title=المايك', '-metadata:s:a:2', 'title=Discord'], 3)
+const C = await video('Valorant/Valorant 2025.01.12 - 20.11.02.01.DVR.mp4', 'testsrc2=s=1280x720:r=30')
+const D = await video('ملف قديم.avi', 'testsrc2=s=640x360:r=30', ['-c:v', 'mpeg4', '-c:a', 'mp3'], 1, 12)
+const order = [A, B, C, D]
+for (const [i, f] of order.entries()) {
+  const t = new Date(OLD.getTime() - i * 86_400_000)
+  await fs.utimes(f, t, t)
+}
+await fs.mkdir(userData, { recursive: true })
+await fs.writeFile(path.join(userData, 'state.json'), JSON.stringify({ lastRoot: root }))
+
+const packaged = process.env.QASQASHA_EXE
+const launch = async () => {
+  const app = await _electron.launch({
+    executablePath: packaged ?? (await import('electron')).default,
+    args: [...(packaged ? [] : ['.']), ...(WIN ? [] : ['--no-sandbox', '--force-device-scale-factor=1'])],
+    env: { ...process.env, QASQASHA_USER_DATA: userData, ...(FF && !packaged ? { QASQASHA_FFMPEG_DIR: FF } : {}) }
+  })
+  const page = await app.firstWindow()
+  page.on('pageerror', (e) => problems.push(String(e)))
+  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()))
+  app.process().stderr?.on('data', (d) => process.env.VERBOSE && process.stderr.write(d))
+  return { app, page }
+}
+const problems = []
+let n = 0
+const snap = (page, name) => page.screenshot({ path: path.join(shots, `${String(++n).padStart(2, '0')}-${name}.png`) })
+const step = (t) => console.log(`✓ ${t}`)
+const caption = (page) => page.locator('.stage .print .caption bdi')
+const playing = (page) =>
+  page.waitForFunction(() => {
+    const v = document.querySelector('.stage video')
+    return v && v.readyState >= 2 && v.videoWidth > 0
+  }, null, { timeout: 60_000 })
+const toast = (page, text) => page.locator('.toast', { hasText: text }).waitFor({ timeout: 60_000 })
+
+let { app, page } = await launch()
+try {
+  await page.locator('.welcome-actions .primary').waitFor()
+  await page.waitForTimeout(700)
+  await snap(page, 'welcome-cut')
+  await page.waitForTimeout(1500)
+  await snap(page, 'welcome')
+  await page.keyboard.press('Enter')
+
+  // ——— القص ———
+  await caption(page).filter({ hasText: '04.05.06.07' }).waitFor()
+  await playing(page)
+  assert.ok(await page.evaluate(() => document.querySelector('.stage video').currentTime < 5), 'يبدأ من أوله')
+  await page.waitForFunction(() => document.querySelectorAll('.thumbs img').length === 18, null, { timeout: 60_000 })
+  await page.waitForTimeout(600)
+  await snap(page, 'review')
+  const seekTo = async (t) => {
+    await page.evaluate((x) => (document.querySelector('.stage video').currentTime = x), t)
+    await page.waitForFunction((x) => Math.abs(document.querySelector('.stage video').currentTime - x) < 0.6 && !document.querySelector('.stage video').seeking, t)
+  }
+  await page.keyboard.press('Space')
+  await seekTo(13.5)
+  await page.keyboard.press('i')
+  await seekTo(28)
+  await page.keyboard.press('o')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('كلتش: 1 ضد 4?')
+  await page.waitForTimeout(700)
+  await snap(page, 'selected')
+  const before = { hash: await hash(A), stat: await fs.stat(A) }
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(260)
+  await snap(page, 'cutting')
+  await page.waitForTimeout(420)
+  await snap(page, 'flying')
+  await toast(page, 'حُفظ «كلتش 1 ضد 4»')
+  const cutFile = path.join(root, 'Valorant', 'كلتش 1 ضد 4.mp4')
+  const after = await fs.stat(cutFile)
+  assert.equal(existsSync(A), false)
+  assert.ok(Math.abs(after.mtimeMs - before.stat.mtimeMs) < 2, 'تاريخ التعديل')
+  if (WIN) assert.ok(Math.abs(after.birthtimeMs - before.stat.birthtimeMs) < 2, `تاريخ الإنشاء ${after.birthtime} ≠ ${before.stat.birthtime}`)
+  const length = Number(execFileSync(tool('ffprobe'), ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', cutFile]))
+  assert.ok(length > 15.5 && length < 16.6, `المدة ${length}`)
+  assert.equal(existsSync(path.join(root, '_للحذف')), false, 'الأصل في السلة لا في «_للحذف»')
+  step(`القص: ${length.toFixed(2)} ث، والأصل في سلة المحذوفات، والتواريخ محفوظة`)
+
+  // ——— MKV بثلاثة مسارات ———
+  await caption(page).filter({ hasText: 'Replay' }).waitFor()
+  await playing(page)
+  await page.locator('.select select').waitFor()
+  assert.equal(await page.evaluate(() => document.querySelector('.stage video').audioTracks?.length), 3)
+  await page.locator('.select select').selectOption('1')
+  await page.waitForTimeout(900)
+  assert.deepEqual(await page.evaluate(() => [...Array(3).keys()].map((i) => document.querySelector('.stage video').audioTracks[i].enabled)), [false, true, false])
+  await snap(page, 'mkv-tracks')
+  const bHash = await hash(B)
+  await page.keyboard.press('Delete')
+  await page.waitForTimeout(330)
+  await snap(page, 'tearing')
+  await toast(page, 'استُبعد')
+  assert.equal(existsSync(B), false)
+  assert.equal(existsSync(path.join(root, '_للحذف')), false)
+  step('الاستبعاد: إلى سلة المحذوفات')
+
+  // ——— التراجع مرتين ———
+  await page.keyboard.press('Control+z')
+  await toast(page, 'كما كان')
+  assert.equal(await hash(B), bHash)
+  await caption(page).filter({ hasText: 'Replay' }).waitFor()
+  await page.keyboard.press('Control+z')
+  await caption(page).filter({ hasText: '04.05.06.07' }).waitFor()
+  assert.equal(await hash(A), before.hash)
+  assert.equal(existsSync(cutFile), false)
+  const restored = await fs.stat(A)
+  assert.ok(Math.abs(restored.mtimeMs - before.stat.mtimeMs) < 2)
+  if (WIN) assert.ok(Math.abs(restored.birthtimeMs - before.stat.birthtimeMs) < 2)
+  assert.equal(await page.locator('#clip-name').inputValue(), 'كلتش 1 ضد 4')
+  await page.waitForTimeout(700)
+  await snap(page, 'undone')
+  const resize = (w, h) => app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setSize(w, h), [w, h])
+  await resize(960, 640)
+  await page.waitForTimeout(300)
+  const overflow = await page.evaluate(() => {
+    const out = []
+    for (const el of document.querySelectorAll('.desk button, .desk input, .tag, .print, .tray, .saved')) {
+      const r = el.getBoundingClientRect()
+      if (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(el.className || el.tagName)
+    }
+    return out
+  })
+  const clipped = await page.evaluate(() =>
+    [...document.querySelectorAll('.desk button')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.innerText)
+  )
+  assert.deepEqual([...overflow, ...clipped], [], 'لا شيء يخرج أو يُقص في أصغر نافذة')
+  await snap(page, 'smallest')
+  await resize(1360, 860)
+  step('التراجع: عاد الأصلان مطابقين بايتاً بايتاً ومعهما الاسم والمشهد')
+
+  // ——— نعيد القرار ونكمل ———
+  await playing(page)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await toast(page, 'حُفظ «كلتش 1 ضد 4»')
+  await playing(page)
+  await page.keyboard.press('k')
+  await toast(page, 'كما هو')
+  await page.keyboard.press('q')
+  await page.waitForTimeout(500)
+  await snap(page, 'queue')
+  await page.keyboard.press('Escape')
+  for (const [btn, name] of [['الإعدادات', 'settings'], ['اختصارات لوحة المفاتيح', 'keys']]) {
+    await page.getByRole('button', { name: btn }).click()
+    await page.waitForTimeout(500)
+    await snap(page, name)
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(300)
+  }
+
+  // ——— إغلاق وفتح ———
+  await app.close()
+  ;({ app, page } = await launch())
+  await page.locator('.welcome-actions .primary').click()
+  await caption(page).filter({ hasText: '20.11.02.01' }).waitFor()
+  assert.equal(await page.locator('.pile-art strong').innerText(), '1')
+  step('إعادة الفتح: لا يظهر ما سبقت مراجعته')
+
+  // ——— ترميز لا يشغّله Chromium ———
+  await playing(page)
+  await page.keyboard.press('Delete')
+  await caption(page).filter({ hasText: 'ملف قديم' }).waitFor()
+  await playing(page)
+  assert.match(await page.evaluate(() => document.querySelector('.stage video').src), /^media:\/\/proxy/)
+  step('AVI: يُعرض بنسخة معاينة')
+  await page.keyboard.press('Delete')
+  await page.locator('.finish h1', { hasText: 'ما بقي' }).waitFor({ timeout: 30_000 })
+  await page.waitForTimeout(700)
+  await snap(page, 'finish-scraps')
+  await page.waitForTimeout(3000)
+  await snap(page, 'finish')
+  const files = (await fs.readdir(root, { recursive: true })).filter((f) => /\.\w{3}$/.test(f)).sort()
+  assert.equal(files.length, 2, files.join())
+  assert.ok(!(await fs.readdir(root, { recursive: true })).some((f) => f.includes('~qasqasha')), 'لا مخلفات')
+  step('النهاية: بقي المقطعان المحفوظان فقط دون مخلفات')
+  assert.deepEqual(problems, [])
+  step('لا أخطاء في الواجهة')
+} catch (e) {
+  await snap(page, 'FAILED').catch(() => {})
+  console.error(problems.join('\n'))
+  console.error(await fs.readdir(root, { recursive: true }))
+  throw e
+} finally {
+  await app.close().catch(() => {})
+  await fs.rm(base, { recursive: true, force: true, maxRetries: 5 }).catch(() => {})
+}

@@ -1,0 +1,50 @@
+name: Windows
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      QASQASHA_FFMPEG_DIR: ${{ github.workspace }}\vendor\ffmpeg
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ffmpeg:win
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      # التطبيق المغلّف نفسه، بسلة محذوفات Windows الحقيقية
+      - name: End to end
+        run: node tests/e2e/run.mjs
+        env:
+          QASQASHA_EXE: ${{ github.workspace }}\dist\win-unpacked\Qasqasha.exe
+          SHOTS: ${{ github.workspace }}\shots
+          VERBOSE: 1
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Qasqasha-Windows
+          path: dist/*.exe
+          if-no-files-found: error

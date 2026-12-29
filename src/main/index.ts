@@ -1,0 +1,378 @@
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, shell } from 'electron'
+import { promises as fs } from 'node:fs'
+import path from 'node:path'
+import type {
+  Clip, CommitRequest, JobUpdate, MediaInfo, OpenedFolder, OpKind, Result, Settings, UndoResult
+} from '../shared/types'
+import { Disposer } from './core/disposer'
+import { describeError, UserError } from './core/errors'
+import { setFfmpegDir } from './core/ffmpeg'
+import { buildProxy, keyframeBefore, probe, thumbnails, waveform } from './core/media'
+import { Operations } from './core/operations'
+import { scan, toClip, type ScannedClip } from './core/scanner'
+import { Store, type OpRecord } from './core/store'
+import { serveFile } from './media-protocol'
+
+const MAT = '#0e3b35'
+const SCHEME = 'media'
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
+])
+app.setAppUserModelId('app.qasqasha.desktop')
+if (process.env.QASQASHA_USER_DATA) app.setPath('userData', process.env.QASQASHA_USER_DATA)
+
+let win: BrowserWindow | null = null
+let store: Store
+let operations: Operations
+let root = ''
+let recovered = 0
+let jobsRunning = 0
+let quitting = false
+
+const clips = new Map<string, ScannedClip>()
+const infos = new Map<string, Promise<MediaInfo>>()
+const waves = new Map<string, Promise<number[]>>()
+const proxies = new Map<string, { done: Promise<string>; abort: AbortController }>()
+const thumbJobs = new Map<string, AbortController>()
+const cacheDir = (): string => path.join(app.getPath('temp'), `qasqasha-${process.pid}`)
+
+const send = (channel: string, payload: unknown): void => {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
+}
+
+function clipOf(id: string): ScannedClip {
+  const c = clips.get(id)
+  if (!c) throw new UserError('لم يعد هذا المقطع في القائمة. حدّث القائمة ثم أعد المحاولة.')
+  return c
+}
+
+const publicClip = ({ path: _path, ...clip }: ScannedClip): Clip => clip
+
+function infoOf(id: string): Promise<MediaInfo> {
+  let p = infos.get(id)
+  if (!p) {
+    p = probe(clipOf(id).path)
+    p.catch(() => infos.delete(id))
+    infos.set(id, p)
+  }
+  return p
+}
+
+function waveOf(id: string): Promise<number[]> {
+  let p = waves.get(id)
+  if (!p) {
+    p = infoOf(id).then((info) => waveform(clipOf(id).path, info, 400))
+    p.catch(() => waves.delete(id))
+    waves.set(id, p)
+  }
+  return p
+}
+
+function proxyOf(id: string): Promise<string> {
+  const existing = proxies.get(id)
+  if (existing) return existing.done
+  const abort = new AbortController()
+  const done = (async () => {
+    const info = await infoOf(id)
+    await fs.mkdir(cacheDir(), { recursive: true })
+    const out = path.join(cacheDir(), `${id}.mp4`)
+    const report = (progress: number): void => send('proxy', { clipId: id, progress })
+    const file = clipOf(id).path
+    await buildProxy(file, out, info, abort.signal, report).catch((e) => {
+      if (abort.signal.aborted) throw e
+      return buildProxy(file, out, info, abort.signal, report, true)
+    })
+    return out
+  })()
+  done.catch(() => proxies.delete(id))
+  proxies.set(id, { done, abort })
+  return done
+}
+
+/** يغلق كل ما يقرأ الملف قبل نقله أو قصه */
+async function release(id: string): Promise<void> {
+  thumbJobs.get(id)?.abort()
+  thumbJobs.delete(id)
+  const proxy = proxies.get(id)
+  proxy?.abort.abort()
+  proxies.delete(id)
+  await proxy?.done.then((f) => fs.rm(f, { force: true })).catch(() => {})
+}
+
+function forget(id: string): void {
+  clips.delete(id)
+  infos.delete(id)
+  waves.delete(id)
+}
+
+async function wrap<T>(fn: () => Promise<T>): Promise<Result<T>> {
+  try {
+    return { ok: true, value: await fn() }
+  } catch (e) {
+    if (!(e instanceof UserError)) console.error(e)
+    return { ok: false, error: describeError(e) }
+  }
+}
+
+// ——— طابور واحد لكل ما يغيّر الملفات، فلا تتداخل عمليتان ———
+
+let chain: Promise<unknown> = Promise.resolve()
+let counter = 0
+
+function serial<T>(fn: () => Promise<T>): Promise<T> {
+  jobsRunning++
+  const next = chain.then(fn).finally(() => {
+    jobsRunning--
+    if (quitting && jobsRunning === 0) app.quit()
+  })
+  chain = next.catch(() => {})
+  return next
+}
+
+const KIND_LABEL: Record<OpKind, string> = { cut: 'قص', rename: 'تسمية', keep: 'إبقاء', discard: 'استبعاد' }
+
+function undoLabel(): string | null {
+  const op = store.lastUndoable()
+  return op ? `${KIND_LABEL[op.kind]} «${op.name}»` : null
+}
+
+function enqueue(
+  kind: OpKind,
+  id: string,
+  title: string,
+  work: (clip: ScannedClip, progress: (r: number) => void) => Promise<OpRecord>
+): string {
+  const clip = clipOf(id)
+  const base: JobUpdate = { id: `job-${++counter}`, kind, clipId: id, title, status: 'queued', progress: 0 }
+  send('job', base)
+  void serial(async () => {
+    send('job', { ...base, status: 'running' })
+    try {
+      await release(id)
+      const op = await work(clip, (progress) => send('job', { ...base, status: 'running', progress }))
+      forget(id)
+      send('job', {
+        ...base,
+        kind: op.kind,
+        status: 'done',
+        progress: 1,
+        disposal: op.disposal?.method,
+        finalName: op.output ? path.parse(op.output.path).name : undefined,
+        totals: { ...store.totals },
+        undoLabel: undoLabel()
+      } satisfies JobUpdate)
+    } catch (e) {
+      if (!(e instanceof UserError)) console.error(e)
+      send('job', { ...base, status: 'failed', error: describeError(e) } satisfies JobUpdate)
+    }
+  })
+  return base.id
+}
+
+function registerIpc(): void {
+  ipcMain.handle('state', () => ({
+    settings: store.settings,
+    totals: store.totals,
+    lastRoot: store.lastRoot,
+    undoLabel: undoLabel(),
+    platform: process.platform,
+    version: app.getVersion(),
+    recovered
+  }))
+
+  ipcMain.handle('choose-folder', async () => {
+    const r = await dialog.showOpenDialog(win!, {
+      title: 'اختر مجلد اللقطات',
+      buttonLabel: 'افتح المجلد',
+      defaultPath: store.lastRoot ?? app.getPath('videos'),
+      properties: ['openDirectory']
+    })
+    return r.canceled ? null : r.filePaths[0]
+  })
+
+  ipcMain.handle('open-folder', (_e, folder: string) =>
+    wrap<OpenedFolder>(() =>
+      // بعد انتهاء العمليات الجارية، وإلا عددنا ملفاً في منتصف استبداله
+      serial(async () => {
+        const dir = path.resolve(folder)
+        const s = await fs.stat(dir).catch(() => null)
+        if (!s?.isDirectory()) throw new UserError('لم نجد هذا المجلد. قد يكون نُقل أو أن القرص غير موصول.')
+        const result = await scan(dir, store)
+        for (const id of [...clips.keys()]) {
+          await release(id)
+          forget(id)
+        }
+        for (const c of result.clips) clips.set(c.id, c)
+        root = dir
+        await store.setLastRoot(dir)
+        return {
+          root: dir,
+          rootName: path.basename(dir) || dir,
+          clips: result.clips.map(publicClip),
+          reviewed: result.reviewed
+        }
+      })
+    )
+  )
+
+  ipcMain.handle('probe', (_e, id: string) => wrap(() => infoOf(id)))
+  ipcMain.handle('waveform', (_e, id: string) => waveOf(id).catch(() => []))
+  ipcMain.handle('keyframe', async (_e, id: string, time: number) => {
+    try {
+      return await keyframeBefore(clipOf(id).path, time, await infoOf(id))
+    } catch {
+      return time
+    }
+  })
+  ipcMain.handle('proxy', (_e, id: string) =>
+    wrap(async () => {
+      await proxyOf(id)
+      return `${SCHEME}://proxy/${id}`
+    })
+  )
+  ipcMain.on('thumbs', async (_e, id: string, count: number) => {
+    for (const [other, ctl] of thumbJobs) if (other !== id) ctl.abort()
+    if (!clips.has(id)) return
+    thumbJobs.get(id)?.abort()
+    const ctl = new AbortController()
+    thumbJobs.set(id, ctl)
+    try {
+      await thumbnails(clipOf(id).path, await infoOf(id), Math.min(60, count), ctl.signal, (index, jpeg) =>
+        send('thumb', { clipId: id, index, url: `data:image/jpeg;base64,${jpeg.toString('base64')}` })
+      )
+    } catch {
+      // الشريط يبقى ورقاً فارغاً، ولا يمنع ذلك القص
+    }
+  })
+  ipcMain.on('prefetch', (_e, id: string) => {
+    if (!clips.has(id)) return
+    infoOf(id)
+      .then((info) => {
+        void waveOf(id).catch(() => {})
+        if (info.needsProxy) void proxyOf(id).catch(() => {})
+      })
+      .catch(() => {})
+  })
+
+  ipcMain.handle('commit', (_e, r: CommitRequest) =>
+    enqueue('cut', r.clipId, r.name, async (clip, progress) => {
+      const info = await infoOf(r.clipId)
+      return operations.commit(
+        { file: clip.path, root, size: clip.size, name: r.name, selection: r.selection, mode: r.mode, info },
+        progress
+      )
+    })
+  )
+  ipcMain.handle('keep', (_e, id: string) =>
+    enqueue('keep', id, clipOf(id).title, (clip) => operations.keep(clip.path, root))
+  )
+  ipcMain.handle('discard', (_e, id: string) =>
+    enqueue('discard', id, clipOf(id).title, (clip) => operations.discard(clip.path, root, clip.size))
+  )
+
+  ipcMain.handle('undo', () =>
+    wrap<UndoResult>(() =>
+      serial(async () => {
+        const { op, file } = await operations.undo()
+        const clip = await toClip(file, op.root)
+        clips.set(clip.id, clip)
+        infos.delete(clip.id)
+        waves.delete(clip.id)
+        return {
+          clip: publicClip(clip),
+          kind: op.kind,
+          name: op.kind === 'cut' || op.kind === 'rename' ? op.name : '',
+          selection: op.selection,
+          root: op.root,
+          totals: { ...store.totals },
+          undoLabel: undoLabel()
+        }
+      })
+    )
+  )
+
+  ipcMain.handle('settings', (_e, patch: Partial<Settings>) => store.patchSettings(patch))
+  ipcMain.on('open-bin', () => void shell.openExternal('shell:RecycleBinFolder').catch(() => {}))
+  ipcMain.on('reveal', () => root && void shell.openPath(root))
+}
+
+function createWindow(): void {
+  win = new BrowserWindow({
+    width: 1360,
+    height: 860,
+    minWidth: 960,
+    minHeight: 640,
+    show: false,
+    backgroundColor: MAT,
+    title: 'قصقصها',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: MAT, symbolColor: '#f4f8f5', height: 52 },
+    webPreferences: {
+      preload: path.join(import.meta.dirname, '../preload/index.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      spellcheck: false,
+      // يتيح التبديل بين مسارات الصوت أثناء المعاينة
+      enableBlinkFeatures: 'AudioVideoTracks',
+      autoplayPolicy: 'no-user-gesture-required'
+    }
+  })
+  win.setMenuBarVisibility(false)
+  win.once('ready-to-show', () => win?.show())
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', (e) => e.preventDefault())
+  win.on('close', (e) => {
+    if (jobsRunning > 0 && !quitting) {
+      // نُكمل القص الجاري ثم نغلق، بدل قطعه في منتصفه
+      e.preventDefault()
+      quitting = true
+      win?.hide()
+    }
+  })
+  win.on('closed', () => {
+    win = null
+  })
+  const dev = process.env.ELECTRON_RENDERER_URL
+  if (dev) void win.loadURL(dev)
+  else void win.loadFile(path.join(import.meta.dirname, '../renderer/index.html'))
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (!win) return
+    quitting = false
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+  })
+  void app.whenReady().then(async () => {
+    nativeTheme.themeSource = 'dark'
+    setFfmpegDir([
+      process.env.QASQASHA_FFMPEG_DIR ?? '',
+      path.join(process.resourcesPath, 'ffmpeg'),
+      path.join(app.getAppPath(), 'vendor/ffmpeg')
+    ])
+    store = new Store(path.join(app.getPath('userData'), 'state.json'))
+    await store.load()
+    operations = new Operations(store, new Disposer((f) => shell.trashItem(f)))
+    recovered = await operations.recover()
+    protocol.handle(SCHEME, async (request) => {
+      const url = new URL(request.url)
+      const id = url.pathname.slice(1)
+      const file = url.host === 'proxy' ? await proxies.get(id)?.done.catch(() => undefined) : clips.get(id)?.path
+      return file ? serveFile(file, request) : new Response(null, { status: 404 })
+    })
+    registerIpc()
+    createWindow()
+  })
+  app.on('window-all-closed', () => {
+    if (jobsRunning === 0) app.quit()
+    else quitting = true
+  })
+  app.on('quit', () => {
+    void fs.rm(cacheDir(), { recursive: true, force: true }).catch(() => {})
+  })
+}

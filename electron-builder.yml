@@ -1,0 +1,41 @@
+appId: app.qasqasha.desktop
+productName: قصقصها
+copyright: قصقصها
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
+  - package.json
+asarUnpack:
+  - '**/*.node'
+electronLanguages:
+  - ar
+  - en-US
+extraResources:
+  - from: vendor/ffmpeg
+    to: ffmpeg
+win:
+  executableName: Qasqasha
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: x64
+    - target: portable
+      arch: x64
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Qasqasha-Setup-${version}.${ext}
+  shortcutName: قصقصها
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerLanguages:
+    - ar_SA
+    - en_US
+  # حالة المراجعة تبقى بعد إزالة التطبيق وإعادة تثبيته
+  deleteAppDataOnUninstall: false
+portable:
+  artifactName: Qasqasha-Portable-${version}.${ext}
