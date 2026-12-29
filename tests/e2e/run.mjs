@@ -106,6 +106,22 @@ try {
     await page.waitForFunction((x) => Math.abs(document.querySelector('.stage video').currentTime - x) < 0.6 && !document.querySelector('.stage video').seeking, t)
   }
   await page.keyboard.press('Space')
+  // «آخر 15/30/60» من نهاية المقطع (40 ث) مهما كان موضع المشاهدة، وما زاد على طوله يأخذه كله
+  const edges = () => page.evaluate(() => [...document.querySelectorAll('.handle')].map((e) => Number(e.getAttribute('aria-valuenow'))))
+  for (const [at, press, want] of [
+    [10, () => page.keyboard.press('1'), [25, 40]],
+    [35, () => page.getByRole('button', { name: '30 ث' }).click(), [10, 40]],
+    [20, () => page.getByRole('button', { name: '60 ث' }).click(), [0, 40]]
+  ]) {
+    await seekTo(at)
+    await press()
+    await page.waitForFunction((t) => Math.abs(document.querySelector('.stage video').currentTime - t) < 0.3, want[0])
+    assert.deepEqual(await edges(), want)
+  }
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => document.querySelector('.stage video').currentTime > 0.5, null, { timeout: 10_000 })
+  await page.keyboard.press('Space')
+  step('آخر 15 و30 و60: من نهاية المقطع دائماً')
   await seekTo(13.5)
   await page.keyboard.press('i')
   await seekTo(28)

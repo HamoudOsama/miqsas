@@ -237,12 +237,14 @@ export function Workbench(p: Props) {
     else setPicked({ start: selection.start < t - 0.5 ? selection.start : 0, end: Math.max(0.5, t) })
   }
 
+  /** من نهاية المقطع دائماً، أينما كان موضع المشاهدة */
   const last = (seconds: number): void => {
     if (!info) return
-    const end = Math.max(1, time())
+    const start = Math.max(0, duration - seconds)
     sound.tick()
-    setPicked({ start: Math.max(0, end - seconds), end })
+    setPicked({ start, end: duration })
     video.current?.pause()
+    seek(start)
   }
 
   const reject = (): void => {
@@ -391,10 +393,10 @@ export function Workbench(p: Props) {
         <div className="group marks">
           <button className="chip" onClick={() => mark('start')} title="البداية هنا (I)"><I.MarkIn />البداية<span className="wide">هنا</span></button>
           <button className="chip" onClick={() => mark('end')} title="النهاية هنا (O)"><I.MarkOut />النهاية<span className="wide">هنا</span></button>
-          <span className="chips" role="group" aria-label="حدد آخر ثوانٍ قبل هذا الموضع">
+          <span className="chips" role="group" aria-label="حدد آخر ثوانٍ من المقطع">
             <span>آخر</span>
             {[15, 30, 60].map((s, i) => (
-              <button key={s} onClick={() => last(s)} title={`المشهد هو آخر ${s} ثانية قبل هذا الموضع (${i + 1})`}>{s} ث</button>
+              <button key={s} onMouseDown={(e) => e.preventDefault() /* لا تأخذ التركيز، فتبقى المسافة للتشغيل وEnter للتسمية */} onClick={() => last(s)} title={`المشهد هو آخر ${s} ثانية من المقطع (${i + 1})`}>{s} ث</button>
             ))}
           </span>
           <button className="ghost" onClick={preview} disabled={!touched} title="شاهد المشهد المحدد (P)" aria-label="شاهد المشهد المحدد"><I.Preview /></button>
