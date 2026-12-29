@@ -1,7 +1,7 @@
 # من الاسم السابق، ويبقى حتى يحل المثبّت الجديد محل القديم بدل أن يجاوره
 appId: app.qasqasha.desktop
 productName: مقصاص
-copyright: مقصاص
+copyright: © 2026 Hamoud Osama
 directories:
   output: dist
   buildResources: build
@@ -24,6 +24,8 @@ electronLanguages:
   - ar
   - en-US
 extraResources:
+  - from: LICENSE
+    to: LICENSE.txt
   - from: THIRD-PARTY.md
     to: THIRD-PARTY.md
   - from: src/renderer/src/assets/fonts/rooyin-OFL.txt

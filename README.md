@@ -94,9 +94,9 @@ npm run dist:win       # المثبّت والنسخة المحمولة في dis
 
 **إصدار جديد:** ارفع رقم الإصدار في `package.json`، ثم شغّل سير «Windows» يدوياً من صفحة Actions. يبني ويختبر، ثم يجهز مسودة إصدار بالملفات وبصماتها لتراجعها وتنشرها.
 
-## الحقوق
+## الرخصة
 
-يستخدم مقصاص FFmpeg وElectron وخطوطاً لأصحابها. التفاصيل والرخص في [THIRD-PARTY.md](THIRD-PARTY.md).
+كود مقصاص برخصة [MIT](LICENSE). أما FFmpeg وElectron والخطوط فلأصحابها وبرخصها، والتفاصيل في [THIRD-PARTY.md](THIRD-PARTY.md).
 
 </div>
 
@@ -112,3 +112,5 @@ npm run dist:win       # المثبّت والنسخة المحمولة في dis
 - No network access, no account, no telemetry.
 
 Download it from [Releases](../../releases/latest). Builds are not code-signed, so check them against `SHA256SUMS.txt`.
+
+Miqsas code is [MIT licensed](LICENSE). FFmpeg, Electron and the fonts keep [their own licenses](THIRD-PARTY.md).
