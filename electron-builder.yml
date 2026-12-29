@@ -38,8 +38,6 @@ win:
   target:
     - target: nsis
       arch: x64
-    - target: portable
-      arch: x64
 nsis:
   oneClick: true
   perMachine: false
@@ -52,5 +50,3 @@ nsis:
     - en_US
   # حالة المراجعة تبقى بعد إزالة التطبيق وإعادة تثبيته
   deleteAppDataOnUninstall: false
-portable:
-  artifactName: Miqsas-Portable-${version}.${ext}
