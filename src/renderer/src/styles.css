@@ -319,7 +319,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .sheet-panel > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .sheet-panel h2 { font: 400 32px/1.2 var(--display); }
 .sheet-panel h3 { font: 400 25px/1.5 var(--display); }
-.drawer { width: 400px; max-height: none; height: 100%; display: flex; flex-direction: column; padding-bottom: 18px; box-shadow: none; overflow: hidden; }
+.drawer { width: 400px; max-height: none; height: 100%; display: flex; flex-direction: column; padding-top: calc(env(titlebar-area-height, 0px) + 14px); /* تحت أزرار النافذة */ padding-bottom: 18px; box-shadow: none; overflow: hidden; }
 .queue-tools { display: grid; justify-items: start; gap: 8px; color: var(--ink-soft); font-size: var(--fs-sub); padding-bottom: 12px; }
 .segmented { display: flex; background: var(--paper-shade); flex: none; }
 .segmented button { padding: 5px 11px; color: var(--ink-soft); }
