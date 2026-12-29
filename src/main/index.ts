@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, session, shell } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type {
@@ -354,6 +354,8 @@ if (!app.requestSingleInstanceLock()) {
   })
   void app.whenReady().then(async () => {
     nativeTheme.themeSource = 'dark'
+    // التطبيق لا يحتاج الشبكة، وهذا يمنع تنزيل قواميس التدقيق الإملائي
+    session.defaultSession.setSpellCheckerEnabled(false)
     setFfmpegDir([
       process.env.QASQASHA_FFMPEG_DIR ?? '',
       path.join(process.resourcesPath, 'ffmpeg'),
