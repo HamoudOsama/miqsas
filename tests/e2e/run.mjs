@@ -235,7 +235,7 @@ try {
   assert.match(await page.evaluate(() => document.querySelector('.stage video').src), /^media:\/\/proxy/)
   step('AVI: يُعرض بنسخة معاينة')
   await page.keyboard.press('Delete')
-  await page.locator('.finish h1', { hasText: 'ما بقي' }).waitFor({ timeout: 30_000 })
+  await page.locator('.finish h1', { hasText: 'راجعت كل المقاطع' }).waitFor({ timeout: 30_000 })
   await page.waitForTimeout(700)
   await snap(page, 'finish-scraps')
   await page.waitForTimeout(3000)

@@ -8,7 +8,7 @@ import { setSounds, sound } from './lib/sound'
 import * as I from './ui/icons'
 import { Queue, SettingsPanel, Shortcuts } from './ui/Panels'
 import { Finish, Welcome } from './ui/Screens'
-import { BasketTray, FolderTray, Pile, Saved } from './ui/Trays'
+import { BasketTray, FolderTray, Pile, Saved, SideActions } from './ui/Trays'
 import { PlainWordmark } from './ui/Wordmark'
 import icon from './assets/icon.svg'
 import { Workbench, type Draft, type WorkbenchHandle } from './ui/Workbench'
@@ -114,6 +114,29 @@ export function App() {
     },
     [app?.settings.sort, go, say]
   )
+
+  // في صفحة النهاية: ما سُجّل أثناء الغياب يظهر عند العودة إلى النافذة
+  const idle = !!folder && !currentId && !queue.length && !running.length && !busy && !undoing
+  useEffect(() => {
+    if (!idle || !folder) return
+    let looking = false
+    const look = async (): Promise<void> => {
+      if (looking) return
+      looking = true
+      const r = await window.api.openFolder(folder.root)
+      looking = false
+      if (r.ok && r.value.clips.length) {
+        const list = sorted(r.value.clips, settings?.sort ?? 'newest')
+        setQueue(list)
+        go(list[0].id)
+      }
+    }
+    const onFocus = (): void => void look()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [idle, folder, settings?.sort, go])
+
+  const openTrash = (): void => (session.toFolder > 0 ? window.api.reveal() : window.api.openBin())
 
   const choose = useCallback(async () => {
     const path = await window.api.chooseFolder()
@@ -374,16 +397,15 @@ export function App() {
               session={{ ...session, savedBytes: sessionSaved }}
               reviewedBefore={folder.reviewed}
               pending={running.length}
-              canUndo={!!app.undoLabel}
-              onUndo={() => void undo()}
               onChoose={() => void choose()}
-              onRefresh={() => void open(folder.root, false)}
+              onOpenTrash={openTrash}
             />
           )}
           <aside className="side end">
             <FolderTray ref={folderArt} count={counts.saved} />
             <BasketTray ref={basketArt} count={counts.out} />
             <Saved value={app.totals.savedBytes} />
+            <SideActions toFolder={session.toFolder > 0} undoLabel={app.undoLabel} undoing={undoing} onOpenTrash={openTrash} onUndo={() => void undo()} />
           </aside>
         </main>
       )}

@@ -147,7 +147,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   padding: 6px 28px 20px;
 }
 .side { grid-area: side; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 22px; padding-top: clamp(14px, 9vh, 96px); }
-.side.end { grid-area: end; }
+.side.end { grid-area: end; gap: 14px; }
 .stage { grid-area: stage; container-type: size; display: grid; place-items: center; }
 
 .print {
@@ -188,9 +188,12 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .tray-label { color: var(--on-mat-soft); font-size: var(--fs-sub); }
 .tray-label b { color: var(--on-mat); font: 400 25px/1 var(--display); margin-inline-end: 3px; vertical-align: -2px; }
 .tally { display: inline-flex; overflow: hidden; position: relative; padding-top: 0; }
-.saved { display: grid; justify-items: center; margin-top: 6px; }
+.saved { display: grid; justify-items: center; }
 .saved-number { font: 400 38px/1.35 var(--display); color: var(--tape); display: inline-flex; align-items: baseline; gap: 5px; }
 .saved-number small { font-size: 25px; }
+.side-actions { display: flex; gap: 8px; }
+.side-actions .danger svg { color: var(--orange); }
+.side-actions .chip { width: 44px; height: 40px; padding: 0; justify-content: center; }
 .pile { cursor: pointer; gap: 14px; }
 .pile-art { position: relative; display: block; width: 112px; height: 82px; margin-top: 24px; }
 .sheet { position: absolute; inset: 0; background: var(--paper); box-shadow: 0 0 0 2px var(--mat), 4px 4px 0 var(--paper-shade); }
@@ -296,16 +299,22 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .receipt {
   display: grid;
   gap: 4px;
-  max-width: 420px;
-  margin-top: 10px;
-  padding: 14px 34px 26px;
+  position: relative;
+  width: 420px;
+  padding: 12px 38px 26px;
   background: var(--paper);
   color: var(--ink);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), 95% 100%, 90% calc(100% - 9px), 85% 100%, 80% calc(100% - 9px), 75% 100%, 70% calc(100% - 9px), 65% 100%, 60% calc(100% - 9px), 55% 100%, 50% calc(100% - 9px), 45% 100%, 40% calc(100% - 9px), 35% 100%, 30% calc(100% - 9px), 25% 100%, 20% calc(100% - 9px), 15% 100%, 10% calc(100% - 9px), 5% 100%, 0 calc(100% - 9px));
 }
-.receipt strong { font: 400 72px/1.4 var(--display); }
-.receipt small { font-size: 32px; }
-.receipt span { color: var(--ink-soft); font-size: var(--fs-sub); }
+.finish .receipt h1 { font-size: 34px; line-height: 1.6; color: inherit; padding: 0; text-align: start; }
+.receipt dl > div { display: flex; justify-content: space-between; align-items: baseline; padding: 3px 0; font-size: 22px; }
+.receipt dl > .sum { margin-top: 10px; padding-top: 10px; border-top: 3px dashed var(--ink-soft); font: 400 34px/1.4 var(--display); }
+.receipt small { font-size: 24px; }
+.stamp { position: absolute; left: 82px; top: 92px; padding: 0 18px 10px; border: 5px solid var(--orange); color: var(--orange); font: 400 40px/1.25 var(--display); pointer-events: none; }
+.primary.done { background: var(--tape); }
+.primary.done:not(:disabled):hover { background: #a9d93a; }
+.finish > .bin-note { max-width: 62ch; font-size: var(--fs-sub); text-wrap: balance; }
+.bin-note button { color: var(--tape); text-decoration: underline; text-underline-offset: 5px; }
 .finish-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin-top: 14px; }
 .scraps { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 .scraps i { position: absolute; top: 0; }
@@ -403,6 +412,10 @@ kbd { min-width: 28px; padding: 2px 8px; text-align: center; font: 400 var(--fs)
   .actions .group .chip { padding: 0 11px; }
   .volume { width: 64px; }
 }
+/* الزران تحت العدّادات لا ينزلان على شريط التشغيل */
+@media (max-height: 800px) {
+  .side.end { gap: 10px; padding-top: 14px; }
+}
 @media (max-height: 740px) {
   .strip { height: 74px; }
   .thumbs { inset: 4px 0 23px; }
@@ -410,6 +423,7 @@ kbd { min-width: 28px; padding: 2px 8px; text-align: center; font: 400 var(--fs)
   .actions { padding-top: 10px; }
   .tag { height: 56px; }
   .side { gap: 10px; }
+  .side.end { gap: 5px; padding-top: 6px; }
   .tray-art { width: 66px; }
   .saved-number { font-size: 27px; }
 }

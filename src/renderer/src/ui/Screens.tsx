@@ -41,55 +41,66 @@ interface FinishProps {
   session: Session
   reviewedBefore: number
   pending: number
-  canUndo: boolean
-  onUndo: () => void
   onChoose: () => void
-  onRefresh: () => void
+  onOpenTrash: () => void
 }
 
 export function Finish(p: FinishProps) {
   const { cut, kept, discarded, savedBytes, toFolder } = p.session
-  const total = cut + kept + discarded
-  const saved = bytes(savedBytes)
-  const nothing = total === 0 && p.pending === 0
-  const lines = [
-    cut && `قصصت ${clipCount(cut, 'object')}`,
-    kept && `أبقيت ${clipCount(kept, 'object')}`,
-    discarded && `استبعدت ${clipCount(discarded, 'object')}`
-  ].filter(Boolean)
+  const nothing = cut + kept + discarded === 0
 
+  if (p.pending || nothing) {
+    return (
+      <section className="finish">
+        <h1>{p.pending ? 'لحظة، نقص الأخير' : p.reviewedBefore ? 'راجعت كل ما هنا' : 'لا لقطات هنا'}</h1>
+        <p>
+          {p.pending
+            ? 'يمكنك إغلاق النافذة، وسنكمل العمل ثم نغلق.'
+            : p.reviewedBefore
+              ? `سبقت مراجعة ${clipCount(p.reviewedBefore, 'genitive')} في هذا المجلد. إذا سجّلت لقطات جديدة فستظهر هنا عند عودتك.`
+              : 'لم نجد مقاطع فيديو في هذا المجلد ولا في المجلدات التي بداخله.'}
+        </p>
+        <div className="finish-actions">
+          <button className="chip" onClick={p.onChoose}><I.Folder />مجلد آخر</button>
+        </div>
+      </section>
+    )
+  }
+
+  const saved = bytes(savedBytes)
   return (
     <section className="finish">
-      {!nothing && <Scraps />}
-      <h1>{p.pending ? 'لحظة، نقص الأخير' : nothing ? (p.reviewedBefore ? 'راجعت كل ما هنا' : 'لا لقطات هنا') : 'ما بقي شيء تقصّه'}</h1>
-      <p>
-        {p.pending
-          ? 'يمكنك إغلاق النافذة، وسنكمل العمل ثم نغلق.'
-          : nothing
-            ? p.reviewedBefore
-              ? `سبقت مراجعة ${clipCount(p.reviewedBefore, 'genitive')} في هذا المجلد. سجّل لقطات جديدة ثم حدّث القائمة.`
-              : 'لم نجد مقاطع فيديو في هذا المجلد ولا في المجلدات التي بداخله.'
-            : `${lines.join('، و')}.`}
-      </p>
-      {savedBytes > 0 && !p.pending && (
-        <div className="receipt">
-          <strong>{saved.value} <small>{saved.unit}</small></strong>
-          <span>
-            ستتحرر عند إفراغ سلة المحذوفات
-            {toFolder > 0 && `، ومنها ${clipCount(toFolder)} في مجلد «${TRASH_FOLDER}» لأن السلة لا تتسع لذلك أو لا تتوفر على هذا القرص`}
-          </span>
-        </div>
-      )}
-      <div className="finish-actions">
-        {savedBytes > 0 && !p.pending && (
-          <button className="primary big" onClick={() => (toFolder ? window.api.reveal() : window.api.openBin())}>
-            <I.Bin width={26} height={26} /><span>{toFolder ? 'افتح المجلد' : 'افتح سلة المحذوفات'}</span>
-          </button>
-        )}
-        <button className="chip" onClick={p.onRefresh}><I.Refresh />حدّث القائمة</button>
-        <button className="chip" onClick={p.onChoose}><I.Folder />مجلد آخر</button>
-        {p.canUndo && <button className="chip" onClick={p.onUndo}><I.Undo />تراجع</button>}
+      <Scraps />
+      <div className="receipt">
+        <h1>راجعت كل المقاطع</h1>
+        <dl>
+          <div><dt>قصصت</dt><dd>{cut}</dd></div>
+          <div><dt>أبقيت</dt><dd>{kept}</dd></div>
+          <div><dt>استبعدت</dt><dd>{discarded}</dd></div>
+          {savedBytes > 0 && <div className="sum"><dt>وفّرت</dt><dd>{saved.value} <small>{saved.unit}</small></dd></div>}
+        </dl>
+        <motion.strong
+          className="stamp"
+          initial={{ opacity: 0, scale: 2.2, rotate: -12 }}
+          animate={{ opacity: 1, scale: 1, rotate: -12 }}
+          transition={{ delay: 0.45, duration: 0.16, ease: 'easeIn' }}
+        >
+          خلصت
+        </motion.strong>
       </div>
+      <div className="finish-actions">
+        {/* دون تركيز تلقائي، كي لا يغلق Enter المكرر التطبيق فجأة */}
+        <button className="primary big done" onClick={() => window.close()}>تم، أغلق مقصاص</button>
+        <button className="chip" onClick={p.onChoose}><I.Folder />راجع مجلداً آخر</button>
+      </div>
+      {savedBytes > 0 && (
+        <p className="bin-note">
+          {toFolder > 0
+            ? `نقلنا ${clipCount(toFolder, 'object')} إلى مجلد «${TRASH_FOLDER}» لأن السلة لا تتسع لذلك أو لا تتوفر على هذا القرص. تتحرر المساحة بحذفه.`
+            : 'الملفات الأصلية في سلة المحذوفات، وتتحرر مساحتها بإفراغها.'}{' '}
+          <button onClick={p.onOpenTrash}>{toFolder > 0 ? 'افتح المجلد' : 'افتح السلة'}</button>
+        </p>
+      )}
     </section>
   )
 }

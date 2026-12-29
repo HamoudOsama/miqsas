@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { bytes, clipCount } from '../../../shared/format'
+import { Bin, Undo } from './icons'
 
 /** رقم يتدحرج عند تغيره */
 export function Tally({ value }: { value: number | string }) {
@@ -70,6 +71,17 @@ export function Saved({ value }: { value: number }) {
     <div className="saved" title="الفرق بين حجم المقاطع قبل المراجعة وبعدها. تتحرر المساحة فعلياً عند إفراغ سلة المحذوفات.">
       <span className="saved-number"><Tally value={b.value} /> <small>{b.unit}</small></span>
       <span className="tray-label">وفّرتها</span>
+    </div>
+  )
+}
+
+/** زرّا السلة والتراجع تحت العدّادات. لا يأخذان التركيز، كي لا تكرر المسافة أو Enter ضغطهما */
+export function SideActions(p: { toFolder: boolean; undoLabel: string | null; undoing: boolean; onOpenTrash: () => void; onUndo: () => void }) {
+  const bin = p.toFolder ? 'افتح مجلد المستبعدات' : 'افتح سلة المحذوفات'
+  return (
+    <div className="side-actions" onMouseDown={(e) => e.preventDefault()}>
+      <button className="chip danger" onClick={p.onOpenTrash} title={bin} aria-label={bin}><Bin /></button>
+      <button className="chip" onClick={p.onUndo} disabled={!p.undoLabel || p.undoing} title={p.undoLabel ? `تراجع عن ${p.undoLabel} (Ctrl+Z)` : 'لا يوجد ما يُتراجع عنه'} aria-label="تراجع عن آخر قرار"><Undo /></button>
     </div>
   )
 }
