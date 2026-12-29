@@ -25,6 +25,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: README download button points at this version
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          grep -qF "/v$v/Miqsas-Setup-$v.exe" README.md
       - run: npm ci
       - run: npm run ffmpeg:win
       - run: npm run typecheck
