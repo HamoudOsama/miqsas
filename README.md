@@ -10,7 +10,7 @@
 
 تطبيق Windows مجاني يفرّغ قرصك من تسجيلات الألعاب الطويلة، مقطعاً بعد مقطع، في شاشة واحدة.
 
-<a href="https://github.com/HamoudOsama/miqsas/releases/download/v1.2.3/Miqsas-Setup-1.2.3.exe"><img src="docs/download.png" width="330" alt="حمّل مقصاص لنظام Windows"></a>
+<a href="https://github.com/HamoudOsama/miqsas/releases/download/v1.3.0/Miqsas-Setup-1.3.0.exe"><img src="docs/download.png" width="330" alt="حمّل مقصاص لنظام Windows"></a>
 
 Windows 10 و11 · مجاني ومفتوح المصدر
 
