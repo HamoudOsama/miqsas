@@ -480,7 +480,7 @@ kbd { min-width: 28px; padding: 2px 8px; text-align: center; font: 400 var(--fs)
   .thumbs { inset: 4px 0 23px; }
   .wave { height: 20px; }
   .tray-art { width: 66px; }
-  .side { translate: none; }
+  .side { translate: 0 -5px; }
   .side.end { padding-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
