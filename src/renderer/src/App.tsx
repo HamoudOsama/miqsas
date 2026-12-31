@@ -6,14 +6,14 @@ import type { AppState, Clip, JobUpdate, Selection, Settings, SortOrder } from '
 import { bump, sendPrint, snipStrip } from './lib/fx'
 import { setSounds, sound } from './lib/sound'
 import * as I from './ui/icons'
-import { Queue, SettingsPanel, Shortcuts } from './ui/Panels'
+import { History, Queue, SettingsPanel, Shortcuts } from './ui/Panels'
 import { Finish, Welcome } from './ui/Screens'
-import { BasketTray, FolderTray, Pile, Saved, SideActions } from './ui/Trays'
+import { BasketTray, FolderTray, Pile, Saved, TrashButton, UndoButton } from './ui/Trays'
 import { PlainWordmark } from './ui/Wordmark'
 import icon from './assets/icon.svg'
 import { Workbench, type Draft, type WorkbenchHandle } from './ui/Workbench'
 
-type Panel = 'queue' | 'settings' | 'keys' | null
+type Panel = 'queue' | 'saved' | 'out' | 'settings' | 'keys' | null
 
 interface Toast {
   id: number
@@ -61,6 +61,7 @@ export function App() {
   const drafts = useRef(new Map<string, Draft>())
   const inFlight = useRef(new Map<string, Clip>())
   const toastId = useRef(0)
+  const since = useRef(0)
 
   const current = queue.find((c) => c.id === currentId) ?? null
   const running = Object.values(jobs)
@@ -107,7 +108,10 @@ export function App() {
       const list = sorted(r.value.clips, app?.settings.sort ?? 'newest')
       setFolder({ root: r.value.root, name: r.value.rootName, reviewed: r.value.reviewed })
       setQueue(list)
-      if (fresh) setSession(EMPTY)
+      if (fresh) {
+        setSession(EMPTY)
+        since.current = Date.now()
+      }
       setApp((a) => a && { ...a, lastRoot: r.value.root })
       go(list[0]?.id ?? null)
       setPanel(null)
@@ -283,19 +287,21 @@ export function App() {
     advance(current, true)
   }
 
-  const undo = useCallback(async () => {
+  /** دون معرّف: آخر قرار. ومعه: استرجاع مقطع بعينه من قائمة المستبعدة */
+  const undo = useCallback(async (opId?: string) => {
     if (undoing) return
     setUndoing(true)
-    const r = await window.api.undo()
+    const r = await window.api.undo(opId)
     setUndoing(false)
     if (!r.ok) {
       const s = await window.api.state()
       setApp(s)
       return say('bad', r.error)
     }
-    const { clip, kind, name, selection, totals, undoLabel, root } = r.value
+    const { clip, kind, at, name, selection, totals, undoLabel, root } = r.value
     setApp((a) => a && { ...a, totals, undoLabel })
-    setSession((s) => ({
+    // قرار من جلسة سابقة ليس في عدّادات هذه الجلسة
+    if (at >= since.current) setSession((s) => ({
       ...s,
       cut: Math.max(0, s.cut - (kind === 'cut' ? 1 : 0)),
       kept: Math.max(0, s.kept - (kind === 'rename' || kind === 'keep' ? 1 : 0)),
@@ -361,11 +367,13 @@ export function App() {
           )}
         </AnimatePresence>
         {folder && (
-          <nav>
-            <button className="ghost" onClick={() => void undo()} disabled={!app.undoLabel || undoing} title={app.undoLabel ? `تراجع عن ${app.undoLabel} (Ctrl+Z)` : 'لا يوجد ما يُتراجع عنه'} aria-label="تراجع"><I.Undo /></button>
-            <button className="ghost" onClick={() => setPanel('keys')} title="اختصارات لوحة المفاتيح (F1)" aria-label="اختصارات لوحة المفاتيح"><I.Keys /></button>
-            <button className="ghost" onClick={() => setPanel('settings')} title="الإعدادات" aria-label="الإعدادات"><I.Sliders /></button>
-          </nav>
+          <>
+            <Saved value={app.totals.savedBytes} />
+            <nav>
+              <button className="chip" onClick={() => setPanel('keys')} title="اختصارات لوحة المفاتيح (F1)" aria-label="اختصارات لوحة المفاتيح"><I.Keys /></button>
+              <button className="chip settings" onClick={() => setPanel('settings')} title="الإعدادات" aria-label="الإعدادات"><I.Sliders /></button>
+            </nav>
+          </>
         )}
       </header>
 
@@ -375,6 +383,7 @@ export function App() {
         <main className="desk">
           <aside className="side">
             <Pile left={Math.max(0, queue.length - (current ? 1 : 0))} onOpen={() => setPanel('queue')} />
+            <TrashButton toFolder={session.toFolder > 0} onOpen={openTrash} />
           </aside>
           {current ? (
             <Workbench
@@ -402,10 +411,9 @@ export function App() {
             />
           )}
           <aside className="side end">
-            <FolderTray ref={folderArt} count={counts.saved} />
-            <BasketTray ref={basketArt} count={counts.out} />
-            <Saved value={app.totals.savedBytes} />
-            <SideActions toFolder={session.toFolder > 0} undoLabel={app.undoLabel} undoing={undoing} onOpenTrash={openTrash} onUndo={() => void undo()} />
+            <FolderTray ref={folderArt} count={counts.saved} onOpen={() => setPanel('saved')} />
+            <BasketTray ref={basketArt} count={counts.out} onOpen={() => setPanel('out')} />
+            <UndoButton label={app.undoLabel} busy={undoing} onUndo={() => void undo()} />
           </aside>
         </main>
       )}
@@ -426,6 +434,20 @@ export function App() {
             }}
             onChoose={() => void choose()}
             onRefresh={() => void open(folder.root, false)}
+            onClose={() => setPanel(null)}
+          />
+        )}
+        {(panel === 'saved' || panel === 'out') && (
+          <History
+            key={panel}
+            kind={panel}
+            since={since.current}
+            version={counts.saved + counts.out}
+            busy={undoing}
+            onRestore={(id) => {
+              setPanel(null)
+              void undo(id)
+            }}
             onClose={() => setPanel(null)}
           />
         )}

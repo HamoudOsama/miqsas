@@ -83,6 +83,43 @@ const playing = (page) =>
     const v = document.querySelector('.stage video')
     return v && v.readyState >= 2 && v.videoWidth > 0
   }, null, { timeout: 60_000 })
+/** لا شيء يخرج من النافذة أو يُقص، والتشغيل في منتصفها دون أن يزاحمه شيء */
+const fits = async (page, app, label) => {
+  for (const [w, h] of [[960, 640], [1070, 700], [1071, 700], [1180, 740], [1181, 800], [1360, 860], [1600, 950]]) {
+    await app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setSize(w, h), [w, h])
+    await page.waitForFunction((w) => innerWidth === w, w)
+    await page.waitForTimeout(250)
+    const wrong = await page.evaluate(() => {
+      const out = []
+      const box = (el) => el.getBoundingClientRect()
+      const name = (el) => el.getAttribute('aria-label') || el.innerText || el.className
+      for (const el of document.querySelectorAll('.desk button, .desk input, .template, .select, .tag, .print, .tray, .volume, .saved, .titlebar nav')) {
+        const r = box(el)
+        if (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`خارج: ${name(el)}`)
+      }
+      // أوراق الكومة المائلة تبرز عن زرها عمداً
+      for (const b of document.querySelectorAll('.desk button:not(.pile)')) if (b.scrollWidth > b.clientWidth + 1) out.push(`مقصوص: ${name(b)}`)
+      const row = [...document.querySelectorAll('.transport .template, .transport .select, .transport button.play, .transport button.ghost')].sort((a, b) => box(a).left - box(b).left)
+      row.slice(1).forEach((el, i) => box(row[i]).right > box(el).left + 0.5 && out.push(`متداخل: ${name(row[i])} مع ${name(el)}`))
+      const play = box(document.querySelector('.play'))
+      if (Math.abs(play.left + play.width / 2 - innerWidth / 2) > 1) out.push('التشغيل ليس في المنتصف')
+      const volume = box(document.querySelector('.volume'))
+      const frame = box(document.querySelector('.frame'))
+      if (Math.abs(volume.height - frame.height) > 1) out.push('شريط الصوت ليس بارتفاع الصورة')
+      for (const t of document.querySelectorAll('.side .tray')) {
+        const r = box(t)
+        if (r.right > box(document.querySelector('.print')).left && r.left < volume.right) out.push(`يغطيه المقطع: ${t.innerText}`)
+        if (r.bottom > box(document.querySelector('.transport')).top + 1) out.push(`ينزل على التحكم: ${t.innerText}`)
+      }
+      return out
+    })
+    assert.deepEqual(wrong, [], `${label} ${w}×${h}`)
+    if (w === 960) await snap(page, `smallest-${label}`)
+    if (w === 1070) await snap(page, `medium-${label}`)
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1360, 860))
+  await page.waitForFunction(() => innerWidth === 1360)
+}
 const toast = (page, text) => page.locator('.toast', { hasText: text }).waitFor({ timeout: 60_000 })
 
 let { app, page } = await launch()
@@ -110,8 +147,8 @@ try {
   const edges = () => page.evaluate(() => [...document.querySelectorAll('.handle')].map((e) => Number(e.getAttribute('aria-valuenow'))))
   for (const [at, press, want] of [
     [10, () => page.keyboard.press('1'), [25, 40]],
-    [35, () => page.getByRole('button', { name: '30 ث' }).click(), [10, 40]],
-    [20, () => page.getByRole('button', { name: '60 ث' }).click(), [0, 40]]
+    [35, () => page.getByRole('button', { name: 'آخر 30 ثانية' }).click(), [10, 40]],
+    [20, () => page.getByRole('button', { name: 'آخر 60 ثانية' }).click(), [0, 40]]
   ]) {
     await seekTo(at)
     await press()
@@ -122,6 +159,65 @@ try {
   await page.waitForFunction(() => document.querySelector('.stage video').currentTime > 0.5, null, { timeout: 10_000 })
   await page.keyboard.press('Space')
   step('آخر 15 و30 و60: من نهاية المقطع دائماً')
+
+  // ——— شريط الصوت ولفة السرعة والتكبير ———
+  await page.keyboard.press('2')
+  assert.deepEqual(await edges(), [10, 40])
+  assert.equal(await page.locator('.last .cut').count(), 2)
+  await snap(page, 'last-30')
+  await page.getByRole('button', { name: 'آخر 30 ثانية' }).click()
+  assert.deepEqual(await edges(), [0, 40], 'الضغط على المختار يلغيه')
+  assert.equal(await page.locator('.last .cut').count(), 0)
+  const sound = () => page.evaluate(() => { const v = document.querySelector('.stage video'); return [v.volume.toFixed(2), v.muted] })
+  const tape = await page.locator('.volume').boundingBox()
+  const pull = async (from, to) => {
+    await page.mouse.move(tape.x + 24, tape.y + tape.height * (1 - from))
+    await page.mouse.down()
+    await page.mouse.move(tape.x + 24, tape.y + tape.height * (1 - to), { steps: 6 })
+    await page.mouse.up()
+  }
+  await pull(0.8, 0.4)
+  assert.deepEqual(await sound(), ['0.40', false])
+  await page.keyboard.press('m')
+  assert.deepEqual(await sound(), ['0.40', true])
+  await page.keyboard.press('m')
+  await pull(0.4, -0.2)
+  assert.deepEqual(await sound(), ['0.00', false])
+  await page.keyboard.press('m')
+  assert.deepEqual(await sound(), ['0.70', false], 'M يعيد الصوت بعد سحبه إلى الصفر')
+  await pull(0.7, 1.2)
+  assert.deepEqual(await sound(), ['1.00', false])
+  await snap(page, 'volume-full')
+  const rate = () => page.evaluate(() => document.querySelector('.stage video').playbackRate)
+  for (const want of [1.5, 2, 4, 1]) {
+    await page.locator('.roll').click()
+    assert.equal(await rate(), want)
+  }
+  for (const [label, want] of [['4×', 4], ['1.5×', 1.5], ['2×', 2]]) {
+    const b = await page.locator('.speed b', { hasText: label }).last().boundingBox()
+    await page.mouse.click(b.x + b.width / 2, b.y + 8)
+    assert.equal(await rate(), want)
+  }
+  await page.keyboard.press('x')
+  await page.keyboard.press('x')
+  assert.equal(await rate(), 1)
+  const wide = () => page.locator('.print').evaluate((e) => e.offsetWidth)
+  const small = await wide()
+  await page.keyboard.press('f')
+  assert.ok((await wide()) > small * 1.3, 'F يكبّر المقطع')
+  await page.waitForTimeout(200)
+  await snap(page, 'enlarged')
+  await page.keyboard.press('Escape')
+  assert.equal(await wide(), small)
+  await page.getByRole('button', { name: 'تكبير المقطع' }).click()
+  assert.ok((await wide()) > small * 1.3)
+  await page.getByRole('button', { name: 'تصغير المقطع' }).click()
+  await page.locator('.frame').dblclick()
+  assert.ok((await wide()) > small * 1.3)
+  await page.locator('.frame').dblclick()
+  assert.equal(await wide(), small)
+  await page.evaluate(() => document.querySelector('.stage video').pause())
+  step('شريط الصوت ولفة السرعة وتكبير المقطع')
   await seekTo(13.5)
   await page.keyboard.press('i')
   await seekTo(28)
@@ -156,6 +252,7 @@ try {
   await page.waitForTimeout(900)
   assert.deepEqual(await page.evaluate(() => [...Array(3).keys()].map((i) => document.querySelector('.stage video').audioTracks[i].enabled)), [false, true, false])
   await snap(page, 'mkv-tracks')
+  await fits(page, app, 'tracks')
   const bHash = await hash(B)
   await page.keyboard.press('Delete')
   await page.waitForTimeout(330)
@@ -180,23 +277,7 @@ try {
   assert.equal(await page.locator('#clip-name').inputValue(), 'كلتش 1 ضد 4')
   await page.waitForTimeout(700)
   await snap(page, 'undone')
-  const resize = (w, h) => app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setSize(w, h), [w, h])
-  await resize(960, 640)
-  await page.waitForTimeout(300)
-  const overflow = await page.evaluate(() => {
-    const out = []
-    for (const el of document.querySelectorAll('.desk button, .desk input, .tag, .print, .tray, .saved')) {
-      const r = el.getBoundingClientRect()
-      if (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(el.className || el.tagName)
-    }
-    return out
-  })
-  const clipped = await page.evaluate(() =>
-    [...document.querySelectorAll('.desk button')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.innerText)
-  )
-  assert.deepEqual([...overflow, ...clipped], [], 'لا شيء يخرج أو يُقص في أصغر نافذة')
-  await snap(page, 'smallest')
-  await resize(1360, 860)
+  await fits(page, app, 'plain')
   step('التراجع: عاد الأصلان مطابقين بايتاً بايتاً ومعهما الاسم والمشهد')
 
   // ——— نعيد القرار ونكمل ———
@@ -226,6 +307,28 @@ try {
   await caption(page).filter({ hasText: '20.11.02.01' }).waitFor()
   assert.equal(await page.locator('.pile-art strong').innerText(), '1')
   step('إعادة الفتح: لا يظهر ما سبقت مراجعته')
+
+  // ——— قائمتا المحفوظ والمستبعد ———
+  await playing(page)
+  await page.getByRole('button', { name: 'محفوظ' }).click()
+  await page.locator('.row', { hasText: 'كلتش 1 ضد 4' }).waitFor()
+  assert.equal(await page.locator('.drawer .row').count(), 2)
+  await page.waitForTimeout(500)
+  await snap(page, 'saved-list')
+  await page.keyboard.press('Escape')
+  const cHash = await hash(C)
+  await page.keyboard.press('Delete')
+  await toast(page, 'استُبعد')
+  assert.equal(existsSync(C), false)
+  await page.getByRole('button', { name: 'مستبعد' }).click()
+  await page.locator('.row', { hasText: '20.11.02.01' }).waitFor()
+  await page.waitForTimeout(500)
+  await snap(page, 'discarded-list')
+  await page.getByRole('button', { name: 'استرجاع' }).click()
+  await caption(page).filter({ hasText: '20.11.02.01' }).waitFor()
+  assert.equal(await hash(C), cHash)
+  await page.locator('.drawer').waitFor({ state: 'detached' })
+  step('قائمة المستبعدة: عاد المقطع مطابقاً')
 
   // ——— ترميز لا يشغّله Chromium ———
   await playing(page)

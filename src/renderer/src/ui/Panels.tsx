@@ -1,11 +1,12 @@
 import { motion } from 'motion/react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { bytes, clipCount } from '../../../shared/format'
-import type { Clip, Settings, SortOrder } from '../../../shared/types'
+import type { Clip, HistoryItem, Settings, SortOrder } from '../../../shared/types'
 import * as I from './icons'
 
-function Sheet({ title, side, onClose, children }: { title: string; side?: boolean; onClose: () => void; children: ReactNode }) {
+function Sheet({ title, side, onClose, children }: { title: string; side?: 'right' | 'left'; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
+  const away = side === 'left' ? '-100%' : '100%'
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     box.current?.focus()
@@ -25,7 +26,7 @@ function Sheet({ title, side, onClose, children }: { title: string; side?: boole
     }
   }
   return (
-    <motion.div className={side ? 'veil-page side-page' : 'veil-page'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <motion.div className={side ? `veil-page side-page ${side}` : 'veil-page'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <motion.div
         ref={box}
         className={side ? 'sheet-panel drawer' : 'sheet-panel'}
@@ -34,9 +35,9 @@ function Sheet({ title, side, onClose, children }: { title: string; side?: boole
         aria-label={title}
         tabIndex={-1}
         onKeyDown={trap}
-        initial={side ? { x: '100%' } : { y: 40, rotate: -1.5 }}
+        initial={side ? { x: away } : { y: 40, rotate: -1.5 }}
         animate={side ? { x: 0 } : { y: 0, rotate: 0 }}
-        exit={side ? { x: '100%' } : { y: 30 }}
+        exit={side ? { x: away } : { y: 30 }}
         transition={{ type: 'spring', stiffness: 340, damping: 32 }}
       >
         <header>
@@ -68,7 +69,7 @@ export function Queue(p: {
   for (const c of p.clips) groups.set(c.folder, [...(groups.get(c.folder) ?? []), c])
   const total = bytes(p.clips.reduce((n, c) => n + c.size, 0))
   return (
-    <Sheet title="المقاطع الباقية" side onClose={p.onClose}>
+    <Sheet title="المقاطع الباقية" side="right" onClose={p.onClose}>
       <div className="queue-tools">
         <p>{clipCount(p.clips.length)}{p.clips.length > 0 && <>، بحجم {total.value} {total.unit}</>}</p>
         <div className="segmented" role="group" aria-label="ترتيب المقاطع">
@@ -98,6 +99,56 @@ export function Queue(p: {
         <button className="chip ink" onClick={p.onRefresh} disabled={p.busy}><I.Refresh />حدّث</button>
         <button className="chip ink" onClick={p.onChoose}><I.Folder />مجلد آخر</button>
       </footer>
+    </Sheet>
+  )
+}
+
+/** ما حُفظ أو استُبعد من هذا المجلد، في هذه الجلسة وما قبلها */
+export function History(p: { kind: 'saved' | 'out'; since: number; /** يتغير مع كل قرار يكتمل */ version: number; busy: boolean; onRestore: (id: string) => void; onClose: () => void }) {
+  const [items, setItems] = useState<HistoryItem[] | null>(null)
+  const out = p.kind === 'out'
+  useEffect(() => {
+    let alive = true
+    void window.api.history().then((all) => alive && setItems(all.filter((x) => (x.kind === 'discard') === out)))
+    return () => {
+      alive = false
+    }
+  }, [out, p.version])
+  const total = bytes((items ?? []).reduce((n, x) => n + x.size, 0))
+  const groups: [string, HistoryItem[]][] = [
+    ['هذه الجلسة', (items ?? []).filter((x) => x.at >= p.since)],
+    ['قبلها', (items ?? []).filter((x) => x.at < p.since)]
+  ]
+  return (
+    <Sheet title={out ? 'المستبعدة' : 'المحفوظة'} side="left" onClose={p.onClose}>
+      <div className="queue-tools">
+        {!!items?.length && <p>{clipCount(items.length)}، بحجم {total.value} {total.unit}</p>}
+      </div>
+      <div className="queue-list">
+        {groups.map(([name, list]) => list.length > 0 && (
+          <section key={name}>
+            <h3>{name}<span>{list.length}</span></h3>
+            {list.map((x) => {
+              const b = bytes(x.size)
+              const text = (
+                <>
+                  <bdi title={x.title}>{x.title}</bdi>
+                  <span>{x.available ? `${DATE.format(x.at)}، ${b.value} ${b.unit}` : out ? 'لم يعد في السلة' : 'لم يعد في مكانه'}</span>
+                </>
+              )
+              return out ? (
+                <div key={x.id} className="row past">
+                  <div>{text}</div>
+                  {x.available && <button className="chip ink" disabled={p.busy} onClick={() => p.onRestore(x.id)} aria-label={`استرجاع ${x.title}`}>استرجاع</button>}
+                </div>
+              ) : (
+                <button key={x.id} className="row" disabled={!x.available} title="أظهره في مجلده" onClick={() => window.api.showOutput(x.id)}>{text}</button>
+              )
+            })}
+          </section>
+        ))}
+        {items?.length === 0 && <p className="none">{out ? 'لم تستبعد شيئاً من هذا المجلد.' : 'لم تحفظ شيئاً من هذا المجلد بعد.'}</p>}
+      </div>
     </Sheet>
   )
 }
@@ -135,13 +186,13 @@ const KEYS: [string, [string[], string][]][] = [
     [['←', '→'], '5 ثوانٍ، ومع Shift ثانية'],
     [[',', '.'], 'إطار واحد'],
     [['X'], 'السرعة'],
-    [['M'], 'كتم الصوت']
+    [['M'], 'كتم الصوت'],
+    [['F'], 'تكبير المقطع']
   ]],
   ['تحديد المشهد', [
     [['I'], 'البداية هنا'],
     [['O'], 'النهاية هنا'],
     [['1', '2', '3'], 'آخر 15 أو 30 أو 60 ثانية'],
-    [['P'], 'شاهد المشهد'],
     [['عجلة الفأرة'], 'كبّر الشريط']
   ]],
   ['القرار', [

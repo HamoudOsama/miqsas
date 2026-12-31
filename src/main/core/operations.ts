@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import type { MediaInfo, OpKind, Selection, Totals, CutMode } from '../../shared/types'
+import type { HistoryItem, MediaInfo, OpKind, Selection, Totals, CutMode } from '../../shared/types'
 import { cleanName, TEMP_PREFIX } from '../../shared/names'
 import { Disposer, guardPath } from './disposer'
 import { UserError } from './errors'
@@ -125,9 +125,27 @@ export class Operations {
     return this.finish(op, { kept: 1 })
   }
 
-  /** يعيد الأصل كما كان، ويعيد مساره بعد الاستعادة */
-  async undo(): Promise<{ op: OpRecord; file: string }> {
-    const op = this.store.lastUndoable()
+  /** قرارات هذا المجلد التي لم يُتراجع عنها، الأحدث أولاً */
+  async history(root: string): Promise<HistoryItem[]> {
+    const ops = this.store.ops.filter((o) => o.phase === 'done' && o.root === root).reverse()
+    return Promise.all(
+      ops.map(async (o) => {
+        const file = o.kind === 'discard' ? o.disposal?.path : o.output?.path
+        return {
+          id: o.id,
+          kind: o.kind,
+          title: o.output ? path.parse(o.output.path).name : o.name,
+          size: o.output?.size ?? o.original.size,
+          at: o.at,
+          available: !!file && (await exists(file))
+        }
+      })
+    )
+  }
+
+  /** يعيد الأصل كما كان، ويعيد مساره بعد الاستعادة. دون معرّف يتراجع عن آخر قرار */
+  async undo(id?: string): Promise<{ op: OpRecord; file: string }> {
+    const op = id ? this.store.doneOp(id) : this.store.lastUndoable()
     if (!op) throw new UserError('لا يوجد ما يمكن التراجع عنه.')
     const { original, output } = op
     let file = original.path

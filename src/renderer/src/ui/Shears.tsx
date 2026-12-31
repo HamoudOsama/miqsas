@@ -10,13 +10,13 @@ const right = {
   pin: 'M6 5h1v1h-1z'
 }
 
-export function ShearsArt({ to }: { to: 'down' | 'right' }) {
+export function ShearsArt({ to, fill = 'var(--orange)', pin = 'var(--paper)' }: { to: 'down' | 'right'; fill?: string; pin?: string }) {
   const d = to === 'down' ? down : right
   return (
     <>
-      <path className="open" d={d.open} fill="var(--orange)" />
-      <path className="shut" d={d.shut} fill="var(--orange)" />
-      <path d={d.pin} fill="var(--paper)" />
+      <path className="open" d={d.open} fill={fill} />
+      <path className="shut" d={d.shut} fill={fill} />
+      <path d={d.pin} fill={pin} />
     </>
   )
 }

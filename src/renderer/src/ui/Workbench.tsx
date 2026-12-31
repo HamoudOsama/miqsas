@@ -4,11 +4,11 @@ import { bytes, timecode } from '../../../shared/format'
 import { cleanName } from '../../../shared/names'
 import type { Clip, MediaInfo, Selection, Settings } from '../../../shared/types'
 import { sound } from '../lib/sound'
+import { CutMarks, LASTS, LastSeconds, nextSpeed, SpeedRoll, VolumeTape } from './Controls'
 import * as I from './icons'
 import { Timeline } from './Timeline'
 
 const THUMBS = 18
-const SPEEDS = [1, 1.5, 2, 4]
 
 export interface Draft {
   name: string
@@ -67,11 +67,13 @@ export function Workbench(p: Props) {
   const [snip, setSnip] = useState(0)
   const [ready, setReady] = useState(false)
   const [flash, setFlash] = useState(0)
+  const [big, setBig] = useState(false)
+  const [snips, setSnips] = useState({ start: 0, end: 0 })
 
   const duration = info?.duration ?? 0
   const selection = picked ?? { start: 0, end: duration }
   const touched = picked !== null && (picked.start > 0.05 || picked.end < duration - 0.05)
-  const previewing = useRef(false)
+  const chosen = picked && picked.end >= duration - 0.01 ? (LASTS.find((s) => Math.abs(picked.start - Math.max(0, duration - s)) < 0.01) ?? null) : null
 
   useImperativeHandle(p.ref, () => ({
     print: print.current,
@@ -191,7 +193,6 @@ export function Workbench(p: Props) {
     const v = video.current
     if (!v || !Number.isFinite(v.duration)) return
     const to = Math.min(v.duration - 0.01, Math.max(0, t))
-    previewing.current = false
     if (v.seeking) pending.current = to
     else v.currentTime = to
   }, [])
@@ -205,7 +206,6 @@ export function Workbench(p: Props) {
   const toggle = (): void => {
     const v = video.current
     if (!v?.src) return
-    previewing.current = false
     setFlash((n) => n + 1)
     if (v.paused) {
       if (v.ended || v.currentTime >= v.duration - 0.05) v.currentTime = selection.start
@@ -213,35 +213,24 @@ export function Workbench(p: Props) {
     } else v.pause()
   }
 
-  const preview = (): void => {
-    const v = video.current
-    if (!v?.src) return
-    v.currentTime = selection.start
-    previewing.current = true
-    void v.play()
-  }
-
-  const onTime = (): void => {
-    const v = video.current!
-    if (previewing.current && v.currentTime >= selection.end - 0.03) {
-      v.pause()
-      previewing.current = false
-    }
-  }
+  /** والصوت المسحوب إلى الصفر يعود بها أيضاً */
+  const mute = (): void => p.onSettings(settings.volume > 0 ? { muted: !settings.muted } : { muted: false, volume: 0.7 })
 
   const mark = (which: 'start' | 'end'): void => {
     if (!info) return
     const t = time()
     sound.tick()
+    setSnips((n) => ({ ...n, [which]: n[which] + 1 }))
     if (which === 'start') setPicked({ start: t, end: selection.end > t + 0.5 ? selection.end : duration })
     else setPicked({ start: selection.start < t - 0.5 ? selection.start : 0, end: Math.max(0.5, t) })
   }
 
-  /** من نهاية المقطع دائماً، أينما كان موضع المشاهدة */
+  /** من نهاية المقطع دائماً، أينما كان موضع المشاهدة. واختيار المختار يلغيه */
   const last = (seconds: number): void => {
     if (!info) return
     const start = Math.max(0, duration - seconds)
     sound.tick()
+    if (picked && picked.start === start && picked.end === duration) return setPicked(null)
     setPicked({ start, end: duration })
     video.current?.pause()
     seek(start)
@@ -284,10 +273,10 @@ export function Workbench(p: Props) {
       KeyK: () => p.onKeep(),
       KeyI: () => mark('start'),
       KeyO: () => mark('end'),
-      KeyP: preview,
-      KeyM: () => p.onSettings({ muted: !settings.muted }),
+      KeyF: () => setBig((b) => !b),
+      KeyM: mute,
       KeyS: () => p.onLater(),
-      KeyX: () => setSpeed((s) => SPEEDS[(SPEEDS.indexOf(s) + 1) % SPEEDS.length]),
+      KeyX: () => setSpeed(nextSpeed),
       ArrowRight: () => seek(time() + (e.shiftKey ? 1 : 5)),
       ArrowLeft: () => seek(time() - (e.shiftKey ? 1 : 5)),
       Period: () => step(frame),
@@ -297,13 +286,17 @@ export function Workbench(p: Props) {
       Digit2: () => last(30),
       Digit3: () => last(60),
       Delete: () => p.onDiscard(),
-      Enter: () => nameBox.current?.focus()
+      Enter: () => {
+        setBig(false)
+        nameBox.current?.focus()
+      },
+      Escape: () => setBig(false)
     }
     const run = map[e.code] ?? (e.key === 'Enter' ? map.Enter : undefined)
     if (!run) return
     // الزر المركّز عليه يستجيب لمفتاحيه بنفسه
     if (el instanceof HTMLButtonElement && (e.code === 'Space' || e.key === 'Enter')) return
-    if (e.repeat && ['KeyK', 'KeyS', 'Delete', 'Enter'].includes(e.code)) return
+    if (e.repeat && ['KeyF', 'KeyK', 'KeyS', 'Delete', 'Enter'].includes(e.code)) return
     e.preventDefault()
     run()
   }
@@ -323,7 +316,7 @@ export function Workbench(p: Props) {
 
   return (
     <>
-      <div className="stage">
+      <div className={big ? 'stage big' : 'stage'}>
         <motion.div
           ref={print}
           className="print"
@@ -334,14 +327,13 @@ export function Workbench(p: Props) {
         >
           <Tape side="right" />
           <Tape side="left" />
-          <div className="frame" onClick={toggle}>
+          <div className="frame" onClick={toggle} onDoubleClick={() => setBig((b) => !b)}>
             <video
               ref={video}
               src={src || undefined}
               onLoadedMetadata={onLoaded}
               onError={onVideoError}
               onSeeked={onSeeked}
-              onTimeUpdate={onTime}
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
               playsInline
@@ -365,7 +357,11 @@ export function Workbench(p: Props) {
               )
             )}
           </div>
+          <VolumeTape value={settings.muted ? 0 : settings.volume} onChange={(volume) => p.onSettings({ volume, muted: false })} />
           <div className="caption">
+            <button className="enlarge" onMouseDown={(e) => e.preventDefault()} onClick={() => setBig(!big)} title={big ? 'تصغير المقطع (F)' : 'تكبير المقطع (F)'} aria-label={big ? 'تصغير المقطع' : 'تكبير المقطع'}>
+              {big ? <I.Shrink /> : <I.Enlarge />}
+            </button>
             {clip.folder && <b>{clip.folder}</b>}
             <bdi title={clip.title + clip.ext}>{clip.title}</bdi>
             <span>{size.value} {size.unit}</span>
@@ -380,26 +376,11 @@ export function Workbench(p: Props) {
             {playing ? <I.Pause width={26} height={26} /> : <I.Play width={26} height={26} />}
           </button>
           <button className="ghost" onClick={() => seek(time() + 5)} title="تقدم 5 ثوانٍ (→)" aria-label="تقدم 5 ثوانٍ"><I.Forward /></button>
-          <button
-            className="ghost text"
-            onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])}
-            title="سرعة المشاهدة (X)"
-            aria-label={`سرعة المشاهدة ${speed}`}
-          >
-            {speed}×
-          </button>
         </div>
 
-        <div className="group marks">
-          <button className="chip" onClick={() => mark('start')} title="البداية هنا (I)"><I.MarkIn />البداية<span className="wide">هنا</span></button>
-          <button className="chip" onClick={() => mark('end')} title="النهاية هنا (O)"><I.MarkOut />النهاية<span className="wide">هنا</span></button>
-          <span className="chips" role="group" aria-label="حدد آخر ثوانٍ من المقطع">
-            <span>آخر</span>
-            {[15, 30, 60].map((s, i) => (
-              <button key={s} onMouseDown={(e) => e.preventDefault() /* لا تأخذ التركيز، فتبقى المسافة للتشغيل وEnter للتسمية */} onClick={() => last(s)} title={`المشهد هو آخر ${s} ثانية من المقطع (${i + 1})`}>{s} ث</button>
-            ))}
-          </span>
-          <button className="ghost" onClick={preview} disabled={!touched} title="شاهد المشهد المحدد (P)" aria-label="شاهد المشهد المحدد"><I.Preview /></button>
+        <div className="group">
+          <CutMarks snips={snips} onMark={mark} />
+          <LastSeconds chosen={chosen} onPick={last} />
         </div>
 
         <div className="group">
@@ -413,21 +394,7 @@ export function Workbench(p: Props) {
               </select>
             </label>
           )}
-          <button className="ghost" onClick={() => p.onSettings({ muted: !settings.muted })} title="كتم الصوت (M)" aria-label="كتم الصوت" aria-pressed={settings.muted}>
-            {settings.muted ? <I.Muted /> : <I.Volume />}
-          </button>
-          <input
-            className="volume"
-            type="range"
-            dir="ltr"
-            min={0}
-            max={1}
-            step={0.02}
-            value={settings.muted ? 0 : settings.volume}
-            style={{ '--v': settings.muted ? 0 : settings.volume } as React.CSSProperties}
-            onChange={(e) => p.onSettings({ volume: Number(e.target.value), muted: false })}
-            aria-label="مستوى الصوت"
-          />
+          <SpeedRoll speed={speed} playing={playing} onChange={setSpeed} />
         </div>
       </div>
 

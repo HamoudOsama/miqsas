@@ -44,6 +44,19 @@ export function bump(target: Element | null, delay = 0): void {
   )
 }
 
+/** قصاصة تسقط من شريط الصوت كلما قصر */
+export function crumb(box: HTMLElement, from: number): void {
+  if (reduced()) return
+  const el = document.createElement('i')
+  el.className = 'crumb'
+  el.style.top = `${from * 100}%`
+  box.append(el)
+  done(
+    el.animate([{}, { transform: 'translate(44px,90px) rotate(100deg)', opacity: 0 }], { duration: 600, easing: 'steps(10)' }),
+    el
+  )
+}
+
 /** الطرفان المقصوصان يسقطان، والمشهد يرتفع حاملاً اسمه إلى المجلد */
 export function snipStrip(strip: HTMLElement, from: number, to: number, name: string, folder: Element | null): void {
   if (reduced()) return

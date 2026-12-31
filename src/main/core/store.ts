@@ -144,6 +144,10 @@ export class Store {
     await this.save()
   }
 
+  doneOp(id: string): OpRecord | null {
+    return this.data.ops.find((o) => o.id === id && o.phase === 'done') ?? null
+  }
+
   lastUndoable(): OpRecord | null {
     return this.data.ops.findLast((o) => o.phase === 'done') ?? null
   }

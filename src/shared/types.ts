@@ -97,7 +97,20 @@ export interface JobUpdate {
   undoLabel?: string | null
 }
 
+/** قرار سابق في المجلد المفتوح، يظهر في قائمتي المحفوظ والمستبعد */
+export interface HistoryItem {
+  id: string
+  kind: OpKind
+  title: string
+  size: number
+  at: number
+  /** ما زال الملف حيث تركناه: في مجلده، أو في السلة إن استُبعد */
+  available: boolean
+}
+
 export interface UndoResult {
+  /** وقت القرار الأصلي */
+  at: number
   clip: Clip
   kind: OpKind
   name: string
@@ -123,7 +136,10 @@ export interface Api {
   commit(request: CommitRequest): Promise<string>
   keep(clipId: string): Promise<string>
   discard(clipId: string): Promise<string>
-  undo(): Promise<Result<UndoResult>>
+  /** دون معرّف: آخر قرار */
+  undo(opId?: string): Promise<Result<UndoResult>>
+  history(): Promise<HistoryItem[]>
+  showOutput(opId: string): void
   saveSettings(patch: Partial<Settings>): Promise<Settings>
   openBin(): void
   reveal(): void

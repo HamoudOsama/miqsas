@@ -290,10 +290,10 @@ function registerIpc(): void {
     enqueue('discard', id, clipOf(id).title, (clip) => operations.discard(clip.path, root, clip.size))
   )
 
-  handle('undo', () =>
+  handle('undo', (_e, opId?: string) =>
     wrap<UndoResult>(() =>
       serial(async () => {
-        const { op, file } = await operations.undo()
+        const { op, file } = await operations.undo(opId)
         const clip = await toClip(file, op.root)
         clips.set(clip.id, clip)
         infos.delete(clip.id)
@@ -301,6 +301,7 @@ function registerIpc(): void {
         return {
           clip: publicClip(clip),
           kind: op.kind,
+          at: op.at,
           name: op.kind === 'cut' || op.kind === 'rename' ? op.name : '',
           selection: op.selection,
           root: op.root,
@@ -310,6 +311,12 @@ function registerIpc(): void {
       })
     )
   )
+
+  handle('history', () => operations.history(root))
+  on('show-output', (_e, opId: string) => {
+    const file = store.doneOp(opId)?.output?.path
+    if (file) shell.showItemInFolder(file)
+  })
 
   handle('settings', (_e, patch: Partial<Settings>) => store.patchSettings(patch))
   on('open-bin', () => void shell.openExternal('shell:RecycleBinFolder').catch(() => {}))

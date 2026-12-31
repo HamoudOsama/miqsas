@@ -211,6 +211,26 @@ describe('التراجع', () => {
     await expect(ops().undo()).rejects.toThrow('لا يوجد')
   })
 
+  it('استرجاع مقطع بعينه من المستبعدة لا يمس ما بعده', async () => {
+    const a = await place('a.mp4', 'one')
+    const b = await place('a.mkv', 'two')
+    const first = await ops().discard(a.file, work, a.size)
+    await ops().discard(b.file, work, b.size)
+    await commit(ops(), (await place('a.mp4', 'three')).file, 'كامل', 0, 1e9)
+    const list = await ops().history(work)
+    expect(list.map((x) => [x.kind, x.title, x.available])).toEqual([['rename', 'كامل', true], ['discard', 'two', true], ['discard', 'one', true]])
+    expect(await ops().history(path.join(work, 'غيره'))).toEqual([])
+
+    expect((await ops().undo(first.id)).file).toBe(a.file)
+    expect((await fs.readFile(a.file)).equals(a.bytes)).toBe(true)
+    expect(await exists(b.file)).toBe(false)
+    expect(store.totals).toMatchObject({ discarded: 1, kept: 1, savedBytes: b.size })
+    await expect(ops().undo(first.id)).rejects.toThrow('لا يوجد')
+
+    for (const f of await fs.readdir(bin)) await fs.unlink(path.join(bin, f))
+    expect((await ops().history(work)).map((x) => [x.title, x.available])).toEqual([['كامل', true], ['two', false]])
+  })
+
   it('سلة أُفرغت: رسالة واضحة والمقطع الناتج لا يُمس', async () => {
     const { file, dir } = await place()
     await commit(ops(), file, 'هدف', 8, 14)
