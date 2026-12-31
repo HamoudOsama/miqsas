@@ -475,10 +475,20 @@ kbd { min-width: 28px; padding: 2px 8px; text-align: center; font: 400 var(--fs)
   :root { --tw: 184px; }
   .template-name { font-size: 14px; }
 }
+/* النوافذ القصيرة: ما نوفره من الفراغات يذهب إلى المقطع */
 @media (max-height: 740px) {
-  .strip { height: 74px; }
-  .thumbs { inset: 4px 0 23px; }
-  .wave { height: 20px; }
+  .desk { padding-block: 2px 8px; }
+  .strip { height: 60px; }
+  .thumbs { inset: 4px 0 17px; }
+  .wave { height: 16px; }
+  .timeline.blank { height: 116px; }
+  /* الوقت داخل الشريط، فيصعد سطر المشهد مكانه */
+  .playhead { z-index: 4; }
+  .playhead span { top: auto; bottom: 4px; }
+  .under { height: 26px; }
+  .scene { top: 2px; }
+  .zoom-reset { top: 1px; }
+  .actions { padding-top: 4px; }
   .tray-art { width: 66px; }
   .side { translate: 0 -5px; }
   .side.end { padding-top: 8px; }

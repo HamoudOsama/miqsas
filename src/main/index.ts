@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, session, shell,
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, screen, session, shell,
   type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
@@ -323,12 +323,20 @@ function registerIpc(): void {
   on('reveal', () => root && void shell.openPath(root))
 }
 
+const MIN = { width: 1100, height: 660 }
+
+/** لا يزيد الحد الأدنى على الشاشة التي فيها النافذة، وإلا خرجت أزرار القرار من أسفلها */
+function limitSize(): void {
+  if (!win || win.isDestroyed()) return
+  const { width, height } = screen.getDisplayMatching(win.getBounds()).workAreaSize
+  win.setMinimumSize(Math.min(MIN.width, width), Math.min(MIN.height, height))
+}
+
 function createWindow(): void {
+  const area = screen.getPrimaryDisplay().workAreaSize
   win = new BrowserWindow({
-    width: 1360,
-    height: 860,
-    minWidth: 960,
-    minHeight: 640,
+    width: Math.min(1360, area.width),
+    height: Math.min(860, area.height),
     show: false,
     backgroundColor: MAT,
     title: 'مقصاص',
@@ -345,6 +353,8 @@ function createWindow(): void {
     }
   })
   win.setMenuBarVisibility(false)
+  limitSize()
+  win.on('moved', limitSize)
   win.once('ready-to-show', () => win?.show())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (e) => e.preventDefault())
@@ -400,6 +410,7 @@ if (!app.requestSingleInstanceLock()) {
     })
     registerIpc()
     createWindow()
+    screen.on('display-metrics-changed', limitSize)
   })
   app.on('window-all-closed', () => {
     if (jobsRunning === 0) app.quit()

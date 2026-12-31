@@ -85,7 +85,16 @@ const playing = (page) =>
   }, null, { timeout: 60_000 })
 /** لا شيء يخرج من النافذة أو يُقص، والتشغيل في منتصفها دون أن يزاحمه شيء */
 const fits = async (page, app, label) => {
-  for (const [w, h] of [[960, 640], [1070, 700], [1071, 700], [1180, 740], [1181, 800], [1360, 860], [1600, 950]]) {
+  // الحد الأدنى لا يتجاوز الشاشة، ثم نرفعه لنختبر ما يراه صاحب شاشة أصغر منه
+  const [least, area] = await app.evaluate(({ BrowserWindow, screen }) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    const least = win.getMinimumSize()
+    const { width, height } = screen.getDisplayMatching(win.getBounds()).workAreaSize
+    win.setMinimumSize(1, 1)
+    return [least, [width, height]]
+  })
+  assert.deepEqual(least, [Math.min(1100, area[0]), Math.min(660, area[1])], 'الحد الأدنى للنافذة')
+  for (const [w, h] of [[1097, 569], [960, 640], [1100, 660], [1070, 700], [1071, 700], [1180, 740], [1181, 800], [1360, 860], [1600, 950]]) {
     await app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setSize(w, h), [w, h])
     await page.waitForFunction((w) => innerWidth === w, w)
     await page.waitForTimeout(250)
@@ -111,13 +120,20 @@ const fits = async (page, app, label) => {
         if (r.right > box(document.querySelector('.print')).left && r.left < volume.right) out.push(`يغطيه المقطع: ${t.innerText}`)
         if (r.bottom > box(document.querySelector('.transport')).top + 1) out.push(`ينزل على التحكم: ${t.innerText}`)
       }
+      const over = (a, b) => a && b && box(a).left < box(b).right && box(b).left < box(a).right && box(a).bottom > box(b).top + 3 && box(b).bottom > box(a).top + 3
+      const scene = document.querySelector('.scene')
+      if (over(scene, document.querySelector('.playhead span'))) out.push('الوقت على سطر المشهد')
+      if (over(scene, document.querySelector('.tag'))) out.push('سطر المشهد على خانة الاسم')
       return out
     })
     assert.deepEqual(wrong, [], `${label} ${w}×${h}`)
-    if (w === 960) await snap(page, `smallest-${label}`)
-    if (w === 1070) await snap(page, `medium-${label}`)
+    if (w <= 1100) await snap(page, `${w}x${h}-${label}`)
   }
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1360, 860))
+  await app.evaluate(({ BrowserWindow }, least) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    win.setSize(1360, 860)
+    win.setMinimumSize(...least)
+  }, least)
   await page.waitForFunction(() => innerWidth === 1360)
 }
 const toast = (page, text) => page.locator('.toast', { hasText: text }).waitFor({ timeout: 60_000 })
