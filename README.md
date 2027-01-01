@@ -6,7 +6,7 @@
 
 # مقصاص
 
-**شاهد لقطات ألعابك، قصها على المشهد، وسمّها. أو استبعدها.**
+**شاهد لقطاتك ، قصها على المشهد، وسمّها. أو استبعدها.**
 
 تطبيق Windows مجاني يفرّغ قرصك من تسجيلات الألعاب الطويلة، مقطعاً بعد مقطع، في شاشة واحدة.
 
@@ -105,7 +105,7 @@ npm run dist:win       # المثبّت في dist/
 
 ## English
 
-**Miqsas** (مقصاص, "scissors") is a free, offline Windows app for clearing out game recordings. It shows your clips one at a time: trim to the good part and name it, or send it to the Recycle Bin. The interface is in Arabic.
+**Miqsas** (مقصاص, "scissors") is a free, offline Windows app for clearing out recordings. It shows your clips one at a time: trim to the good part and name it, or send it to the Recycle Bin. The interface is in Arabic.
 
 - Lossless fast trim, or frame-accurate trim with re-encoding (NVENC, AMF, QSV or software).
 - Keeps the folder, original dates and every audio track.
